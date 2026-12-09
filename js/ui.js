@@ -69,7 +69,6 @@ const P = {
   baixar: '<path d="M5 20h14v-2H5zm7-3 6-6h-4V3h-4v8H6z"/>',
   lixo: '<path d="M6 7h12l-1 13H7zm3-4h6l1 2h4v2H4V5h4z"/>',
   mais: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/>',
-  sair: '<path d="M10 17l1.4-1.4-2.6-2.6H20v-2H8.8l2.6-2.6L10 7l-5 5zM4 5h6V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6v-2H4z"/>',
   musica: '<path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/>',
 };
 export const icone = (n) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${P[n]}</svg>`;

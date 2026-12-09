@@ -1,5 +1,4 @@
 // Tela "Minhas músicas": envio, separação e lista de projetos.
-import { exigirLogin, sair, registrarSeparacao } from './auth.js';
 import { decodificarArquivo, formatarTempo, formatarBytes } from './audio-util.js';
 import { separarAudio, cancelarSeparacao } from './separador.js';
 import { contarBlocos } from './separacao-core.js';
@@ -12,12 +11,7 @@ let ocupado = false;
 
 $('logo').innerHTML = icone('musica');
 $('icone-envio').innerHTML = icone('mais');
-$('sair').innerHTML = icone('sair');
 
-const usuario = await exigirLogin();
-$('usuario').textContent = usuario.local ? 'Modo local' : usuario.email;
-$('sair').hidden = !!usuario.local;
-$('sair').addEventListener('click', sair);
 db.pedirArmazenamentoPersistente();
 
 // ---------- Envio ----------
@@ -50,9 +44,6 @@ async function processar(arquivo) {
     const audio = await decodificarArquivo(arquivo);
     if (audio.duracao > 15 * 60) throw new Error('Músicas de até 15 minutos.');
 
-    const uso = await registrarSeparacao(titulo, audio.duracao);
-    if (!uso.permitido) throw new Error(`Você usou as ${uso.limite} separações do mês no plano grátis.`);
-
     const blocos = contarBlocos(audio.esquerdo.length);
     const { faixas, motor } = await separarAudio(audio, (m) => {
       if (m.tipo === 'download') {
@@ -62,6 +53,8 @@ async function processar(arquivo) {
           mostrarProgresso('Baixando o modelo de IA (só na primeira vez)…', 2 + pct * 0.08,
             `${formatarBytes(m.feito)}${m.total ? ` de ${formatarBytes(m.total)}` : ''}`);
         }
+      } else if (m.tipo === 'fase' && m.fase === 'motor') {
+        mostrarProgresso('Preparando o motor de IA…', 3, 'Baixando a biblioteca de processamento.');
       } else if (m.tipo === 'fase' && m.fase === 'iniciando') {
         mostrarProgresso('Iniciando o motor…', 10, m.motor === 'webgpu' ? 'Usando a placa de vídeo (rápido).' : 'Usando o processador (mais lento).');
       } else if (m.tipo === 'fase' && m.fase === 'separando') {

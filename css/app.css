@@ -9,7 +9,6 @@
   background: linear-gradient(135deg, var(--cor-destaque), var(--cor-neon)); color: #1f0f02; }
 .marca .logo svg { width: 20px; height: 20px; }
 .topo .espaco { flex: 1; }
-.topo .usuario { font-size: .85rem; color: var(--cor-texto-suave); max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 main.pagina { width: min(1180px, calc(100% - 24px)); margin: 22px auto 60px; display: grid; gap: 22px; }
 h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }

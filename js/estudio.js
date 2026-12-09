@@ -1,5 +1,4 @@
 // Tela do estúdio: mixer das 6 faixas, loop A-B, velocidade e gravação de vídeo.
-import { exigirLogin } from './auth.js';
 import * as db from './armazenamento.js';
 import { Mixer } from './mixer.js';
 import { Gravador, abrirCamera, fecharCamera, listarDispositivos, extensao } from './gravador.js';
@@ -16,7 +15,6 @@ $('ic-loop').innerHTML = icone('loop');
 $('baixar-todas').innerHTML = `${icone('baixar')} Baixar todas as faixas (WAV)`;
 $('ligar-camera').innerHTML = `${icone('camera')} Ligar câmera`;
 
-await exigirLogin();
 const id = new URLSearchParams(location.search).get('id');
 const projeto = id && await db.lerProjeto(id);
 if (!projeto) {
