@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#120b05">
+  <title>Estúdio · Ensaio</title>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" href="../icones/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/vidro.css">
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <div class="fundo" aria-hidden="true"><span></span></div>
+
+  <header class="topo vidro">
+    <a class="marca" href="./" aria-label="Voltar para Minhas músicas"><span class="logo" id="logo"></span>Ensaio</a>
+    <span class="suave separador" aria-hidden="true">/</span>
+    <h1 id="titulo" class="titulo-musica">Carregando…</h1>
+    <div class="abas" role="tablist" aria-label="Seções do estúdio" id="abas">
+      <button role="tab" aria-selected="true" aria-controls="aba-mixer" data-valor="mixer">Mixer</button>
+      <button role="tab" aria-selected="false" aria-controls="aba-gravar" data-valor="gravar">Gravar vídeo</button>
+      <button role="tab" aria-selected="false" aria-controls="aba-videos" data-valor="videos">Vídeos <span id="qtd-videos"></span></button>
+    </div>
+  </header>
+
+  <main class="pagina">
+    <section class="transporte vidro vidro-forte" aria-label="Reprodução">
+      <div class="onda" id="onda" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <canvas id="canvas-onda"></canvas>
+      </div>
+      <div class="controles">
+        <button class="botao redondo" id="inicio" aria-label="Voltar ao início (ou ao início do loop)" title="Voltar (Home)"></button>
+        <button class="botao principal tocar" id="tocar" aria-label="Tocar" title="Tocar/pausar (espaço)"></button>
+        <span class="tempo" id="tempo">0:00 / 0:00</span>
+        <span class="espaco" style="flex:1"></span>
+        <div class="linha" role="group" aria-label="Loop A-B">
+          <button class="botao" id="marcar-a" title="Marcar início do loop (A)">A</button>
+          <button class="botao" id="marcar-b" title="Marcar fim do loop (B)">B</button>
+          <button class="botao" id="loop" aria-pressed="false" title="Ligar/desligar loop (L)"><span id="ic-loop"></span>Loop</button>
+        </div>
+        <label class="velocidade">
+          <span class="suave">Velocidade</span>
+          <input type="range" id="velocidade" min="0.5" max="1.25" step="0.05" value="1" aria-describedby="vel-valor">
+          <output id="vel-valor" class="tempo" style="min-width:48px">100%</output>
+        </label>
+      </div>
+    </section>
+
+    <section id="aba-mixer" role="tabpanel" aria-label="Mixer" style="display:grid;gap:16px">
+      <div class="atalhos" id="atalhos" aria-label="Atalhos de estudo"></div>
+      <div class="canais" id="canais"></div>
+      <div class="linha">
+        <button class="botao" id="baixar-todas"></button>
+        <span class="suave" style="font-size:.85rem">Atalhos: espaço toca/pausa · ← → 5 s · A e B marcam o loop · L liga o loop</span>
+      </div>
+    </section>
+
+    <section id="aba-gravar" role="tabpanel" aria-label="Gravar vídeo" hidden>
+      <div class="gravacao">
+        <div class="palco" id="palco">
+          <video id="previa" playsinline muted autoplay></video>
+          <p class="suave" id="sem-camera" style="padding:20px;text-align:center">Clique em “Ligar câmera” para começar.</p>
+          <div class="contagem oculto" id="contagem" aria-live="assertive"></div>
+          <div class="rec oculto" id="rec"><i></i><span id="rec-tempo">0:00</span></div>
+        </div>
+        <div class="painel vidro">
+          <button class="botao" id="ligar-camera"></button>
+          <div class="campo"><label for="sel-camera">Câmera</label><select id="sel-camera"></select></div>
+          <div class="campo"><label for="sel-mic">Microfone</label><select id="sel-mic"></select></div>
+          <div class="campo"><label for="sel-formato">Formato</label>
+            <select id="sel-formato"><option value="h">Horizontal (YouTube)</option><option value="v">Vertical (Reels, TikTok, Shorts)</option></select></div>
+          <div class="campo"><label for="vol-musica">Volume da música no vídeo</label><input type="range" id="vol-musica" min="0" max="1.5" step="0.05" value="0.8"></div>
+          <div class="campo"><label for="vol-mic">Volume do microfone</label><input type="range" id="vol-mic" min="0" max="2" step="0.05" value="1"></div>
+          <div class="campo"><span class="suave" style="font-size:.9rem">Nível do microfone</span><div class="medidor"><i id="medidor"></i></div></div>
+          <label class="linha"><input type="checkbox" id="contar" checked> Contagem de 3 segundos antes</label>
+          <p class="suave" style="margin:0;font-size:.82rem">Use fones de ouvido: assim o microfone grava só você e a música entra limpa no vídeo, com a mixagem que estiver no Mixer.</p>
+          <button class="botao gravar grande" id="gravar" disabled></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="aba-videos" role="tabpanel" aria-label="Vídeos gravados" hidden>
+      <div class="videos" id="videos"></div>
+    </section>
+  </main>
+
+  <script type="module" src="../js/estudio.js"></script>
+</body>
+</html>

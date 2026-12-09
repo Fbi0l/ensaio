@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#120b05">
+  <title>Entrar · Ensaio</title>
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/vidro.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="fundo" aria-hidden="true"><span></span></div>
+  <main class="pagina" style="max-width:440px;margin-top:8vh">
+    <a class="marca" href="./" style="justify-self:center"><span class="logo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg></span>Ensaio</a>
+    <section class="vidro vidro-forte" style="padding:26px;display:grid;gap:18px">
+      <div class="abas" role="tablist" aria-label="Entrar ou criar conta" id="abas" style="justify-self:center">
+        <button role="tab" aria-selected="true" data-valor="entrar">Entrar</button>
+        <button role="tab" aria-selected="false" data-valor="cadastro">Criar conta</button>
+      </div>
+      <div id="aviso-local" class="oculto" style="display:grid;gap:12px">
+        <p style="margin:0">O login ainda não foi configurado (Supabase). Você pode usar o app em <b>modo local</b>: tudo fica salvo só neste navegador.</p>
+        <a class="botao principal" href="app/">Usar em modo local</a>
+      </div>
+      <form id="form" style="display:grid;gap:14px" novalidate>
+        <div class="campo oculto" id="campo-nome"><label for="nome">Nome</label><input id="nome" autocomplete="name"></div>
+        <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
+        <div class="campo"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" minlength="8" required></div>
+        <button class="botao principal grande" id="enviar" type="submit">Entrar</button>
+        <button class="botao" type="button" id="esqueci" style="justify-self:center;border:0;background:none;box-shadow:none">Esqueci minha senha</button>
+        <p class="suave oculto" id="termos" style="margin:0;font-size:.82rem">Ao criar a conta você concorda com os Termos de Uso e a Política de Privacidade.</p>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="js/entrar.js"></script>
+</body>
+</html>

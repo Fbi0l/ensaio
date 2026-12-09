@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#120b05">
+  <title>Minhas músicas · Ensaio</title>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" href="../icones/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/vidro.css">
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <div class="fundo" aria-hidden="true"><span></span></div>
+
+  <header class="topo vidro">
+    <a class="marca" href="./"><span class="logo" id="logo"></span>Ensaio</a>
+    <span class="espaco"></span>
+    <span class="usuario" id="usuario"></span>
+    <button class="botao redondo" id="sair" title="Sair" aria-label="Sair"></button>
+  </header>
+
+  <main class="pagina">
+    <section class="envio vidro" id="envio" aria-labelledby="titulo-envio">
+      <div class="icone-grande" id="icone-envio"></div>
+      <h1 id="titulo-envio">Separe uma música em 6 faixas</h1>
+      <p class="suave" style="margin:0;max-width:56ch">Arraste um arquivo de áudio aqui ou escolha no aparelho. A separação acontece no seu navegador: a música não é enviada para nenhum servidor.</p>
+      <div class="chips" aria-label="Faixas geradas">
+        <span class="chip"><i style="background:var(--faixa-voz)"></i>Voz</span>
+        <span class="chip"><i style="background:var(--faixa-guitarra)"></i>Guitarra</span>
+        <span class="chip"><i style="background:var(--faixa-baixo)"></i>Baixo</span>
+        <span class="chip"><i style="background:var(--faixa-bateria)"></i>Bateria</span>
+        <span class="chip"><i style="background:var(--faixa-piano)"></i>Piano</span>
+        <span class="chip"><i style="background:var(--faixa-outros)"></i>Outros</span>
+      </div>
+      <label class="botao principal grande" for="arquivo">Escolher música</label>
+      <input class="sr" type="file" id="arquivo" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac">
+      <p class="suave" style="margin:0;font-size:.82rem">Use apenas músicas que você tem direito de usar. Na primeira vez o app baixa o modelo de IA (cerca de 140 a 285 MB), que fica guardado para as próximas.</p>
+    </section>
+
+    <section class="processando vidro" id="processando" hidden aria-live="polite">
+      <div class="linha" style="justify-content:space-between">
+        <h2 id="proc-titulo" style="font-size:1.1rem">Preparando…</h2>
+        <button class="botao" id="cancelar">Cancelar</button>
+      </div>
+      <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="proc-barra"><i></i></div>
+      <p class="suave" id="proc-detalhe" style="margin:0">&nbsp;</p>
+    </section>
+
+    <section aria-labelledby="titulo-lista" style="display:grid;gap:14px">
+      <div class="linha" style="justify-content:space-between">
+        <h2 id="titulo-lista">Minhas músicas</h2>
+        <span class="suave" id="espaco" style="font-size:.85rem"></span>
+      </div>
+      <div class="grade" id="lista"></div>
+    </section>
+  </main>
+
+  <script type="module" src="../js/biblioteca.js"></script>
+</body>
+</html>

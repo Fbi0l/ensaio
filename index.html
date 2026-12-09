@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ensaio · Separe as faixas de qualquer música e grave seus vídeos tocando junto</title>
+  <meta name="description" content="Separe voz, guitarra, baixo, bateria, piano e outros instrumentos de uma música direto no navegador. Estude com loop e velocidade e grave vídeos tocando junto.">
+  <meta name="theme-color" content="#120b05">
+  <meta property="og:title" content="Ensaio · Separe as faixas e grave tocando junto">
+  <meta property="og:description" content="6 faixas separadas por IA no seu navegador, mixer de estudo e gravação de vídeo.">
+  <meta property="og:type" content="website">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/vidro.css">
+  <link rel="stylesheet" href="css/app.css">
+  <style>
+    .heroi { display: grid; gap: 22px; justify-items: start; padding: clamp(40px, 9vw, 110px) 0 30px; }
+    .heroi h1 { font-size: clamp(2.3rem, 6vw, 4.4rem); max-width: 16ch; }
+    .heroi h1 em { font-style: normal; background: linear-gradient(90deg, var(--cor-destaque), var(--cor-neon)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .heroi p { font-size: 1.15rem; max-width: 54ch; margin: 0; }
+    .mostra { padding: 20px; display: grid; gap: 10px; }
+    .barra-faixa { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; font-size: .92rem; }
+    .barra-faixa b { height: 28px; border-radius: 10px; background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 6px); opacity: .8;
+      -webkit-mask: linear-gradient(90deg, #000 0 20%, #0008 30%, #000 45%, #0006 60%, #000 75%, #0009 90%); mask: linear-gradient(90deg, #000 0 20%, #0008 30%, #000 45%, #0006 60%, #000 75%, #0009 90%); }
+    .recursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .recursos article { padding: 22px; display: grid; gap: 8px; }
+    .recursos h3 { font-size: 1.1rem; }
+    .recursos p { margin: 0; }
+    footer { width: min(1180px, calc(100% - 24px)); margin: 0 auto 30px; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <div class="fundo" aria-hidden="true"><span></span></div>
+
+  <header class="topo vidro">
+    <a class="marca" href="./"><span class="logo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg></span>Ensaio</a>
+    <span class="espaco"></span>
+    <a class="botao" href="entrar.html">Entrar</a>
+    <a class="botao principal" href="entrar.html?modo=cadastro">Criar conta grátis</a>
+  </header>
+
+  <main class="pagina">
+    <section class="heroi">
+      <span class="chip">IA no seu navegador · sua música não sai do aparelho</span>
+      <h1>Tire a guitarra, fique com a <em>banda</em>.</h1>
+      <p class="suave">Separe qualquer música em 6 faixas, estude o trecho difícil em loop e mais devagar, e grave o vídeo tocando junto, com a mixagem do seu jeito.</p>
+      <div class="linha">
+        <a class="botao principal grande" href="entrar.html?modo=cadastro">Começar agora</a>
+        <a class="botao grande" href="#como">Como funciona</a>
+      </div>
+    </section>
+
+    <section class="mostra vidro revelar" aria-label="Exemplo das faixas separadas">
+      <div class="barra-faixa"><span>Voz</span><b style="--c:var(--faixa-voz)"></b></div>
+      <div class="barra-faixa"><span>Guitarra</span><b style="--c:var(--faixa-guitarra)"></b></div>
+      <div class="barra-faixa"><span>Baixo</span><b style="--c:var(--faixa-baixo)"></b></div>
+      <div class="barra-faixa"><span>Bateria</span><b style="--c:var(--faixa-bateria)"></b></div>
+      <div class="barra-faixa"><span>Piano</span><b style="--c:var(--faixa-piano)"></b></div>
+      <div class="barra-faixa"><span>Outros</span><b style="--c:var(--faixa-outros)"></b></div>
+    </section>
+
+    <section id="como" class="recursos" aria-label="Recursos">
+      <article class="vidro revelar"><h3>6 faixas separadas</h3><p class="suave">Voz, guitarra, baixo, bateria, piano e o resto, com o modelo Demucs (Meta), rodando no seu computador.</p></article>
+      <article class="vidro revelar"><h3>Mixer de estudo</h3><p class="suave">Volume, mudo e solo por instrumento. Um clique para o karaokê ou para tirar só o seu instrumento.</p></article>
+      <article class="vidro revelar"><h3>Loop e velocidade</h3><p class="suave">Marque A e B no trecho difícil e diminua até 50% sem mudar o tom.</p></article>
+      <article class="vidro revelar"><h3>Grave tocando junto</h3><p class="suave">Câmera + microfone + a banda, num vídeo pronto para Reels, TikTok, Shorts ou YouTube.</p></article>
+    </section>
+  </main>
+
+  <footer class="suave">Use apenas músicas que você tem direito de usar. Separação com Demucs (Meta, licença MIT).</footer>
+  <script type="module">import { revelarAoRolar } from './js/ui.js'; revelarAoRolar();</script>
+</body>
+</html>

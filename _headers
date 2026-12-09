@@ -1,0 +1,11 @@
+# Cloudflare Pages / Netlify: isolamento de origem libera o processamento
+# em várias threads (bem mais rápido no modo processador/WASM).
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(self)
+
+/app/*
+  X-Robots-Tag: noindex, nofollow

@@ -1,0 +1,104 @@
+/* Layout das telas internas (biblioteca e estúdio). */
+
+.topo {
+  position: sticky; top: 12px; z-index: 20; margin: 12px auto 0; width: min(1180px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+}
+.marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; color: var(--cor-texto); text-decoration: none; letter-spacing: -.01em; }
+.marca .logo { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--cor-destaque), var(--cor-neon)); color: #1f0f02; }
+.marca .logo svg { width: 20px; height: 20px; }
+.topo .espaco { flex: 1; }
+.topo .usuario { font-size: .85rem; color: var(--cor-texto-suave); max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+main.pagina { width: min(1180px, calc(100% - 24px)); margin: 22px auto 60px; display: grid; gap: 22px; }
+h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
+.suave { color: var(--cor-texto-suave); }
+.linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* Área de envio */
+.envio { padding: 34px 24px; text-align: center; display: grid; gap: 14px; justify-items: center;
+  border: 2px dashed rgb(255 255 255 / .22); transition: border-color .2s, background .2s; }
+.envio.arrastando { border-color: var(--cor-neon); background: rgb(255 209 102 / .08); }
+.envio .icone-grande { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center;
+  background: linear-gradient(135deg, rgb(255 159 28 / .4), rgb(255 209 102 / .22)); }
+.envio .icone-grande svg { width: 32px; height: 32px; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .8rem;
+  background: rgb(255 255 255 / .08); border: 1px solid var(--vidro-borda); }
+.chip i { width: 8px; height: 8px; border-radius: 50%; }
+
+.processando { padding: 22px; display: grid; gap: 12px; }
+.processando[hidden] { display: none; }
+
+/* Lista de músicas */
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.cartao { padding: 18px; display: grid; gap: 12px; transition: transform .2s ease-out, box-shadow .2s; }
+.cartao:hover { transform: translateY(-3px); }
+.cartao h3 { font-size: 1.05rem; overflow-wrap: anywhere; }
+.mini-onda { height: 46px; width: 100%; display: block; }
+.vazio { padding: 30px; text-align: center; }
+
+/* Estúdio */
+.transporte { padding: 16px 18px; display: grid; gap: 12px; }
+@media (min-width: 900px) and (min-height: 700px) {
+  body[data-aba="mixer"] .transporte { position: sticky; top: 92px; z-index: 10; }
+}
+.onda { position: relative; height: 84px; border-radius: var(--raio-p); overflow: hidden; cursor: pointer; background: rgb(14 8 2 / .5); touch-action: none; }
+.onda canvas { width: 100%; height: 100%; display: block; }
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tempo { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 92px; }
+.botao.tocar { width: 58px; height: 58px; min-height: 58px; padding: 0; border-radius: 50%; }
+.botao.tocar svg { width: 26px; height: 26px; }
+.botao.ligado { background: rgb(255 209 102 / .2); border-color: var(--cor-neon); color: var(--cor-texto); }
+.velocidade { display: flex; align-items: center; gap: 8px; }
+.velocidade input { width: 130px; accent-color: var(--cor-destaque); }
+
+.canais { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+.canal { padding: 14px; display: grid; gap: 10px; border-top: 3px solid var(--cor-faixa); }
+.canal.silencioso { opacity: .5; }
+.canal header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.canal h3 { font-size: .98rem; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.canal h3 i { width: 10px; height: 10px; border-radius: 50%; background: var(--cor-faixa); box-shadow: 0 0 10px var(--cor-faixa); }
+.canal input[type="range"] { width: 100%; accent-color: var(--cor-faixa); }
+.canal .botoes { display: flex; gap: 6px; }
+.canal .botoes .botao { min-height: 38px; padding: .3rem .7rem; flex: 1; font-size: .85rem; }
+.botao.mudo[aria-pressed="true"] { background: rgb(255 107 129 / .25); border-color: var(--cor-perigo); }
+.botao.solo[aria-pressed="true"] { background: rgb(255 181 71 / .25); border-color: #ffb547; }
+.canal.inativo { filter: saturate(.3) brightness(.75); }
+
+.atalhos { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Gravação */
+.gravacao { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 18px; }
+@media (max-width: 820px) { .gravacao { grid-template-columns: 1fr; } }
+.palco { position: relative; border-radius: var(--raio); overflow: hidden; background: #0a0602; aspect-ratio: 16 / 9; display: grid; place-items: center; }
+.palco.vertical { aspect-ratio: 9 / 16; max-height: 70vh; justify-self: center; width: auto; height: 70vh; }
+.palco video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.palco .contagem { position: absolute; font-size: 6rem; font-weight: 800; text-shadow: 0 6px 30px rgb(0 0 0 / .6); }
+.palco .rec { position: absolute; top: 14px; left: 14px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  background: rgb(0 0 0 / .55); font-weight: 700; font-variant-numeric: tabular-nums; }
+.palco .rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--cor-perigo); animation: piscar 1s infinite; }
+@keyframes piscar { 50% { opacity: .2; } }
+.painel { padding: 18px; display: grid; gap: 14px; align-content: start; }
+.medidor { height: 8px; border-radius: 999px; background: rgb(255 255 255 / .1); overflow: hidden; }
+.medidor > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cor-ok), #ffd166 75%, var(--cor-perigo)); }
+.botao.gravar { background: var(--cor-perigo); color: #1a0410; border-color: transparent; }
+.botao.gravar svg { width: 22px; height: 22px; }
+
+.videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.videos video { width: 100%; border-radius: var(--raio-p); background: #000; aspect-ratio: 16/9; }
+
+.oculto { display: none !important; }
+
+/* Celular: abas do estúdio ocupam a linha inteira abaixo da marca */
+.titulo-musica { min-width: 0; flex: 1; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .topo { flex-wrap: wrap; top: 8px; }
+  .topo .abas { order: 10; width: 100%; }
+  .topo .abas button { flex: 1; padding-inline: .4rem; }
+  .topo .separador { display: none; }
+  .controles { gap: 8px; }
+  .velocidade { width: 100%; }
+  .velocidade input { flex: 1; width: auto; }
+}
