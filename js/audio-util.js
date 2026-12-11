@@ -1,6 +1,7 @@
 // Utilidades de áudio: decodificar qualquer arquivo para 44,1 kHz estéreo
-// e gerar WAV 16 bits (formato leve e que qualquer programa abre).
+// e gerar WAV 16 bits (formato leve e que qualquer programa abre; ver dsp.js).
 import { TAXA } from './separacao-core.js';
+import { wavBytes } from './dsp.js';
 
 export async function decodificarArquivo(arquivo) {
   const bytes = await arquivo.arrayBuffer();
@@ -29,21 +30,7 @@ async function reamostrar(buf) {
 }
 
 export function gerarWav(esquerdo, direito, taxa = TAXA) {
-  const n = esquerdo.length;
-  const dados = n * 4;
-  const buf = new ArrayBuffer(44 + dados);
-  const v = new DataView(buf);
-  const txt = (pos, s) => { for (let i = 0; i < s.length; i++) v.setUint8(pos + i, s.charCodeAt(i)); };
-  txt(0, 'RIFF'); v.setUint32(4, 36 + dados, true); txt(8, 'WAVE');
-  txt(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
-  v.setUint32(24, taxa, true); v.setUint32(28, taxa * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
-  txt(36, 'data'); v.setUint32(40, dados, true);
-  const pcm = new Int16Array(buf, 44);
-  for (let i = 0; i < n; i++) {
-    pcm[2 * i] = Math.max(-1, Math.min(1, esquerdo[i])) * 0x7fff;
-    pcm[2 * i + 1] = Math.max(-1, Math.min(1, direito[i])) * 0x7fff;
-  }
-  return new Blob([buf], { type: 'audio/wav' });
+  return new Blob([wavBytes([esquerdo, direito], taxa)], { type: 'audio/wav' });
 }
 
 // Nível médio (RMS) da faixa: serve para esconder faixas praticamente vazias.

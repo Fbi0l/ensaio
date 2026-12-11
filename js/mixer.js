@@ -1,43 +1,76 @@
 // Mixer de estudo: toca as 6 faixas juntas com volume, mudo e solo por faixa,
-// velocidade sem mudar o tom (preservesPitch do navegador) e loop A-B.
-// A saída também vai para um MediaStream, usado pela gravação de vídeo.
+// velocidade sem mudar o tom (preservesPitch do navegador), loop A-B,
+// partes puladas e canais de retorno (click e guia) que não entram no vídeo.
+// A saída das faixas também vai para um MediaStream, usado pela gravação de vídeo.
 
 const TOLERANCIA_SYNC = 0.06; // segundos de diferença aceitos entre faixas
+const TOLERANCIA_RETORNO = 0.025; // click e guia precisam de sincronia mais justa
 
 export class Mixer {
-  constructor(faixas) {
+  /** @param retorno nomes dos canais de retorno (só no fone, fora do solo e do vídeo) */
+  constructor(faixas, { retorno = [] } = {}) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     this.ctx = new Ctx({ latencyHint: 'interactive' });
     this.mestre = this.ctx.createGain();
     this.saidaGravacao = this.ctx.createMediaStreamDestination();
     this.mestre.connect(this.ctx.destination);
     this.mestre.connect(this.saidaGravacao);
+    this.monitor = this.ctx.createGain();
+    this.monitor.connect(this.ctx.destination);
     this.canais = new Map();
     this.loop = { ativo: false, a: 0, b: 0 };
+    this.pulos = [];
     this.velocidade = 1;
     this.tocando = false;
     this.ouvintes = new Set();
     this.urls = [];
 
-    for (const [nome, blob] of Object.entries(faixas)) {
-      const url = URL.createObjectURL(blob);
-      this.urls.push(url);
-      const el = new Audio();
-      el.src = url;
-      el.preload = 'auto';
-      el.preservesPitch = true;
-      el.mozPreservesPitch = true;
-      el.webkitPreservesPitch = true;
-      const fonte = this.ctx.createMediaElementSource(el);
-      const volume = this.ctx.createGain();
-      const corte = this.ctx.createGain();
-      fonte.connect(volume).connect(corte).connect(this.mestre);
-      this.canais.set(nome, { el, volume, corte, mudo: false, solo: false, nivel: 1 });
-    }
+    for (const [nome, blob] of Object.entries(faixas)) this._criarCanal(nome, blob, retorno.includes(nome));
     this.lider = [...this.canais.values()][0].el;
     this.lider.addEventListener('ended', () => this.pausar());
     this._loopVisual = this._loopVisual.bind(this);
   }
+
+  _criarCanal(nome, blob, eRetorno) {
+    const el = new Audio();
+    el.preload = 'auto';
+    el.preservesPitch = true;
+    el.mozPreservesPitch = true;
+    el.webkitPreservesPitch = true;
+    if (blob) el.src = this._url(blob);
+    const fonte = this.ctx.createMediaElementSource(el);
+    const volume = this.ctx.createGain();
+    const corte = this.ctx.createGain();
+    fonte.connect(volume).connect(corte).connect(eRetorno ? this.monitor : this.mestre);
+    this.canais.set(nome, { el, volume, corte, mudo: false, solo: false, nivel: 1, retorno: eRetorno, vazio: !blob });
+  }
+
+  _url(blob) {
+    const url = URL.createObjectURL(blob);
+    this.urls.push(url);
+    return url;
+  }
+
+  /** Troca o áudio de alguns canais (tom novo, click novo) sem perder a posição. */
+  async trocar(mapa) {
+    const tocava = this.tocando;
+    const t = this.tempo;
+    if (tocava) this.pausar();
+    await Promise.all(Object.entries(mapa).map(([nome, blob]) => new Promise((resolve) => {
+      const c = this.canais.get(nome);
+      const antigo = c.el.src;
+      c.el.src = this._url(blob);
+      c.vazio = false;
+      c.el.addEventListener('loadedmetadata', resolve, { once: true });
+      c.el.addEventListener('error', resolve, { once: true });
+      if (antigo?.startsWith('blob:')) { URL.revokeObjectURL(antigo); this.urls = this.urls.filter((u) => u !== antigo); }
+    })));
+    this.irPara(t);
+    if (tocava) await this.tocar();
+  }
+
+  /** Trechos [{a,b}] que a reprodução pula (partes marcadas como "pular"). */
+  definirPulos(pulos) { this.pulos = pulos; this._avisar(); }
 
   get duracao() { return this.lider.duration || 0; }
   get tempo() { return this.lider.currentTime || 0; }
@@ -46,7 +79,7 @@ export class Mixer {
   _avisar() { for (const fn of this.ouvintes) fn(this); }
 
   async pronto() {
-    await Promise.all([...this.canais.values()].map(({ el }) =>
+    await Promise.all([...this.canais.values()].filter((c) => !c.vazio).map(({ el }) =>
       el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
   }
 
@@ -54,8 +87,9 @@ export class Mixer {
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     if (this.loop.ativo && (this.tempo < this.loop.a || this.tempo >= this.loop.b)) this.irPara(this.loop.a);
     const t = this.tempo;
-    for (const { el } of this.canais.values()) { el.currentTime = t; el.playbackRate = this.velocidade; }
-    await Promise.all([...this.canais.values()].map(({ el }) => el.play()));
+    const ativos = [...this.canais.values()].filter((c) => !c.vazio);
+    for (const { el } of ativos) { el.currentTime = t; el.playbackRate = this.velocidade; }
+    await Promise.all(ativos.map(({ el }) => el.play()));
     this.tocando = true;
     requestAnimationFrame(this._loopVisual);
     this._avisar();
@@ -64,14 +98,13 @@ export class Mixer {
   pausar() {
     for (const { el } of this.canais.values()) el.pause();
     this.tocando = false;
+    this.cancelarContagem?.();
     this._avisar();
   }
 
-  alternar() { return this.tocando ? this.pausar() : this.tocar(); }
-
   irPara(seg) {
     const t = Math.max(0, Math.min(seg, this.duracao || seg));
-    for (const { el } of this.canais.values()) el.currentTime = t;
+    for (const c of this.canais.values()) if (!c.vazio) c.el.currentTime = t;
     this._avisar();
   }
 
@@ -94,14 +127,21 @@ export class Mixer {
   alternarSolo(nome) { const c = this.canais.get(nome); c.solo = !c.solo; this._aplicarCortes(); }
 
   // Atalhos de estudo: "tirar" uma faixa (ex.: tocar junto sem a guitarra).
-  so(nome) { for (const [n, c] of this.canais) { c.solo = n === nome; c.mudo = false; } this._aplicarCortes(); }
-  sem(nome) { for (const [n, c] of this.canais) { c.solo = false; c.mudo = n === nome; } this._aplicarCortes(); }
-  restaurar() { for (const c of this.canais.values()) { c.solo = false; c.mudo = false; } this._aplicarCortes(); }
+  // Os canais de retorno (click, guia) não mudam com os atalhos.
+  _faixas() { return [...this.canais].filter(([, c]) => !c.retorno); }
+  so(nome) { for (const [n, c] of this._faixas()) { c.solo = n === nome; c.mudo = false; } this._aplicarCortes(); }
+  sem(nome) { for (const [n, c] of this._faixas()) { c.solo = false; c.mudo = n === nome; } this._aplicarCortes(); }
+  restaurar() { for (const [, c] of this._faixas()) { c.solo = false; c.mudo = false; } this._aplicarCortes(); }
+
+  ativo(c) {
+    if (c.retorno) return !c.mudo;
+    const algumSolo = this._faixas().some(([, x]) => x.solo);
+    return algumSolo ? c.solo : !c.mudo;
+  }
 
   _aplicarCortes() {
-    const algumSolo = [...this.canais.values()].some((c) => c.solo);
     for (const c of this.canais.values()) {
-      const ativo = algumSolo ? c.solo : !c.mudo;
+      const ativo = this.ativo(c);
       c.corte.gain.setTargetAtTime(ativo ? 1 : 0, this.ctx.currentTime, 0.015);
     }
     this._avisar();
@@ -119,11 +159,15 @@ export class Mixer {
   _loopVisual() {
     if (!this.tocando) return;
     const t = this.tempo;
+    const pulo = this.pulos.find((p) => t >= p.a && t < p.b - 0.05);
     if (this.loop.ativo && t >= this.loop.b) {
       this.irPara(this.loop.a);
+    } else if (pulo && !(this.loop.ativo && pulo.a < this.loop.b && pulo.b > this.loop.a)) {
+      this.irPara(pulo.b);
     } else {
-      for (const { el } of this.canais.values()) {
-        if (el !== this.lider && Math.abs(el.currentTime - t) > TOLERANCIA_SYNC) el.currentTime = t;
+      for (const c of this.canais.values()) {
+        if (c.vazio || c.el === this.lider) continue;
+        if (Math.abs(c.el.currentTime - t) > (c.retorno ? TOLERANCIA_RETORNO : TOLERANCIA_SYNC)) c.el.currentTime = t;
       }
     }
     this._avisar();

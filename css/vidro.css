@@ -152,3 +152,20 @@ a { color: var(--cor-neon); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .vidro, .abas { background: var(--cor-superficie); }
 }
+
+/* Cores das partes da música (barra acima da onda e lista de partes) */
+:root {
+  --faixa-click: #ffd166;
+  --faixa-guia: #c9b8ff;
+  --parte-intro: #a3b1c6;
+  --parte-verso: #4fd1c5;
+  --parte-pre-refrao: #b39cff;
+  --parte-refrao: #ff9f1c;
+  --parte-ponte: #7ee2a8;
+  --parte-solo: #ff7a90;
+  --parte-instrumental: #ffd166;
+  --parte-interludio: #ffe29a;
+  --parte-volta: #f7a072;
+  --parte-tag: #f7a072;
+  --parte-final: #a3b1c6;
+}

@@ -9,7 +9,7 @@ const cores = () => {
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {Object} faixas { nome: { picos: Float32Array } }
- * @param {{ ativas?: Set<string>, progresso?: number, loop?: {a:number,b:number}|null }} [op]
+ * @param {{ ativas?: Set<string>, progresso?: number, loop?: {a:number,b:number}|null, marcas?: number[]|null }} [op]
  */
 export function desenharOnda(canvas, faixas, op = {}) {
   const dpr = window.devicePixelRatio || 1;
@@ -28,6 +28,12 @@ export function desenharOnda(canvas, faixas, op = {}) {
     g.fillStyle = 'rgba(255,209,102,.9)';
     g.fillRect(op.loop.a * w, 0, 2, h);
     g.fillRect(op.loop.b * w - 2, 0, 2, h);
+  }
+
+  if (op.marcas && op.marcas.length < w / 3) {
+    // Começo de cada compasso (grade do click), bem discreto.
+    g.fillStyle = 'rgba(255,255,255,.07)';
+    for (const m of op.marcas) g.fillRect(Math.round(m * w), 0, 1, h);
   }
 
   g.globalCompositeOperation = 'lighter';

@@ -1,10 +1,12 @@
-// Tela do estúdio: mixer das 6 faixas, loop A-B, velocidade e gravação de vídeo.
+// Tela do estúdio: mixer das 6 faixas + click e guia, loop A-B, velocidade, tom,
+// partes e VS (em ao-vivo.js) e gravação de vídeo.
 import * as db from './armazenamento.js';
 import { Mixer } from './mixer.js';
 import { Gravador, abrirCamera, fecharCamera, listarDispositivos, extensao } from './gravador.js';
 import { formatarTempo } from './audio-util.js';
 import { desenharOnda } from './onda.js';
 import { avisar, abas, icone, escapar, baixarArquivo, nomeArquivo, NOMES_FAIXAS, ORDEM_FAIXAS } from './ui.js';
+import { iniciarAoVivo } from './ao-vivo.js';
 
 const $ = (id) => document.getElementById(id);
 const LIMIAR_SILENCIO = 0.004;
@@ -25,8 +27,15 @@ document.title = `${projeto.titulo} · Ensaio`;
 $('titulo').textContent = projeto.titulo;
 
 const faixasBlob = Object.fromEntries(ORDEM_FAIXAS.map((n) => [n, projeto.faixas[n].wav]));
-const mixer = new Mixer(faixasBlob);
+const RETORNO = { click: 'Click', guia: 'Guia' };
+const mixer = new Mixer({ ...faixasBlob, click: null, guia: null }, { retorno: Object.keys(RETORNO) });
 await mixer.pronto();
+
+let timerSalvar = null;
+function salvar() {
+  clearTimeout(timerSalvar);
+  timerSalvar = setTimeout(() => db.salvarProjeto(projeto).catch(() => avisar('Não consegui salvar os ajustes neste aparelho.', 'erro')), 600);
+}
 
 // ---------- Canais ----------
 $('canais').innerHTML = ORDEM_FAIXAS.map((n) => {
@@ -45,7 +54,15 @@ $('canais').innerHTML = ORDEM_FAIXAS.map((n) => {
       <button class="botao solo" data-solo="${n}" aria-pressed="false" title="Ouvir só esta">Solo</button>
     </div>
   </article>`;
-}).join('');
+}).join('') + Object.entries(RETORNO).map(([n, nome]) => `
+  <article class="canal vidro retorno" style="--cor-faixa:var(--faixa-${n})" data-faixa="${n}">
+    <header><h3><i aria-hidden="true"></i>${nome}</h3><span class="chip" title="Só no seu fone: não entra no vídeo">retorno</span></header>
+    <label class="sr" for="vol-${n}">Volume de ${nome}</label>
+    <input type="range" id="vol-${n}" min="0" max="1.5" step="0.01" value="1" data-volume="${n}">
+    <div class="botoes">
+      <button class="botao mudo" data-mudo="${n}" aria-pressed="false" title="Silenciar">Mudo</button>
+    </div>
+  </article>`).join('');
 
 $('canais').addEventListener('input', (e) => {
   const n = e.target.dataset.volume;
@@ -81,7 +98,9 @@ $('atalhos').addEventListener('click', (e) => {
 });
 
 // ---------- Transporte ----------
-$('tocar').addEventListener('click', () => Promise.resolve(mixer.alternar()).catch((e) => avisar(e.message, 'erro')));
+const aoVivo = iniciarAoVivo({ projeto, mixer, faixasBlob, salvar });
+const tocarOuPausar = () => Promise.resolve(aoVivo.tocarOuPausar()).catch((e) => avisar(e.message, 'erro'));
+$('tocar').addEventListener('click', tocarOuPausar);
 $('inicio').addEventListener('click', () => mixer.irPara(mixer.loop.ativo ? mixer.loop.a : 0));
 
 let pontoA = null;
@@ -132,7 +151,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
   const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); Promise.resolve(mixer.alternar()).catch(() => {}); }
+  if (k === ' ') { e.preventDefault(); tocarOuPausar(); }
   else if (k === 'arrowright') mixer.irPara(mixer.tempo + 5);
   else if (k === 'arrowleft') mixer.irPara(mixer.tempo - 5);
   else if (k === 'home') mixer.irPara(mixer.loop.ativo ? mixer.loop.a : 0);
@@ -146,27 +165,27 @@ function render() {
   const t = mixer.tempo;
   $('tempo').textContent = `${formatarTempo(t)} / ${formatarTempo(dur)}`;
   const tocar = $('tocar');
-  tocar.innerHTML = icone(mixer.tocando ? 'pause' : 'play');
-  tocar.setAttribute('aria-label', mixer.tocando ? 'Pausar' : 'Tocar');
+  const emCurso = mixer.tocando || aoVivo.contando();
+  tocar.innerHTML = icone(emCurso ? 'pause' : 'play');
+  tocar.setAttribute('aria-label', emCurso ? 'Pausar' : 'Tocar');
   onda.setAttribute('aria-valuenow', Math.round((t / dur) * 100));
   onda.setAttribute('aria-valuetext', formatarTempo(t));
   $('loop').setAttribute('aria-pressed', mixer.loop.ativo);
   $('loop').classList.toggle('ligado', mixer.loop.ativo);
   $('marcar-a').classList.toggle('ligado', pontoA != null);
 
-  const algumSolo = [...mixer.canais.values()].some((c) => c.solo);
   const ativas = new Set();
   for (const [n, c] of mixer.canais) {
-    const ativa = algumSolo ? c.solo : !c.mudo;
+    const ativa = mixer.ativo(c);
     if (ativa) ativas.add(n);
     const el = document.querySelector(`[data-faixa="${n}"]`);
     el.classList.toggle('inativo', !ativa);
     el.querySelector('[data-mudo]').setAttribute('aria-pressed', c.mudo);
-    el.querySelector('[data-solo]').setAttribute('aria-pressed', c.solo);
+    el.querySelector('[data-solo]')?.setAttribute('aria-pressed', c.solo);
   }
   const loop = mixer.loop.ativo ? { a: mixer.loop.a / dur, b: mixer.loop.b / dur }
     : (pontoA != null ? { a: pontoA / dur, b: pontoA / dur + 0.002 } : null);
-  desenharOnda($('canvas-onda'), projeto.faixas, { ativas, progresso: t / dur, loop });
+  desenharOnda($('canvas-onda'), projeto.faixas, { ativas, progresso: t / dur, loop, marcas: aoVivo.marcas() });
 }
 mixer.aoMudar(render);
 window.addEventListener('resize', render);
@@ -176,7 +195,7 @@ render();
 document.body.dataset.aba = 'mixer';
 abas($('abas'), (valor) => {
   document.body.dataset.aba = valor;
-  for (const v of ['mixer', 'gravar', 'videos']) $(`aba-${v}`).hidden = v !== valor;
+  for (const v of ['mixer', 'vs', 'gravar', 'videos']) $(`aba-${v}`).hidden = v !== valor;
   if (valor !== 'gravar') desligarCamera();
   if (valor === 'videos') listarVideos();
 });

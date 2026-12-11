@@ -1,7 +1,7 @@
 # Ensaio
 
 ## O que é
-App grátis e sem cadastro para músicos estudarem (como o Stumix: tudo roda no aparelho): separa uma música em 6 faixas (voz, guitarra, baixo, bateria, piano, outros) com IA rodando no navegador, tem mixer de estudo (volume/mudo/solo, loop A-B, velocidade sem mudar o tom) e grava vídeo tocando junto (câmera + microfone + mixagem).
+App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do Stumix e do CueWee, mas tudo roda no aparelho): separa uma música em 6 faixas (voz, guitarra, baixo, bateria, piano, outros) com IA no navegador, tem mixer de estudo (volume/mudo/solo, loop A-B, velocidade e tom), detecta BPM/compasso/tom/partes, gera click e guia falada, exporta VS (multitrack .zip com click, guia e L/R) e grava vídeo tocando junto.
 
 ## Stack
 - Front-end: HTML, CSS e JavaScript puro em módulos ES (sem framework, sem build).
@@ -20,7 +20,16 @@ App grátis e sem cadastro para músicos estudarem (como o Stumix: tudo roda no 
 /js/separacao-core.js fatiamento + overlap-add (usado no worker e nos testes em Node)
 /js/separador.worker.js  baixa/guarda o modelo (Cache Storage) e roda a separação
 /js/separador.js      ponte tela ↔ worker; gera WAV 16 bits por faixa
-/js/mixer.js          6 <audio> sincronizados → Web Audio (ganho, mudo, solo, loop, velocidade)
+/js/mixer.js          <audio> sincronizados → Web Audio (ganho, mudo, solo, loop, velocidade, partes puladas);
+                      canais de "retorno" (click, guia) vão só para o fone: fora do solo e do vídeo
+/js/ao-vivo.js        aba VS: análise, click/guia no mixer, contagem, tom, editor de partes, baixar VS
+/js/ferramentas.js    ponte tela ↔ ferramentas.worker.js (analisar, transpor, montar VS) + palavras da guia
+/js/analise-core.js   BPM (autocorrelação + grade fixa), "1" do compasso, tom (Krumhansl), partes (repetição + energia das faixas)
+/js/transpor-core.js  mudar o tom: WSOLA + reamostragem sinc (a bateria não é transposta)
+/js/click-core.js     sons de click, faixa de click, guia falada, contagem, cortes de partes puladas
+/js/vs-core.js, zip.js  monta os WAV da VS e o .zip (sem compressão)
+/js/dsp.js            FFT, STFT, ler/escrever WAV
+/audio/guia/          palavras da guia (Piper, vozes CC0; ver CREDITOS.txt)
 /js/gravador.js       câmera/microfone + MediaRecorder (MP4 se suportado, senão WebM)
 /js/armazenamento.js  IndexedDB: `projetos` e `gravacoes`
 /js/ui.js, onda.js, audio-util.js  componentes e utilidades compartilhadas
@@ -34,12 +43,18 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 
 ## Comandos
 - Rodar localmente com os cabeçalhos certos: `python3 testes/servidor.py .` e abrir http://127.0.0.1:8765
+- Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
+- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright)
 - Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min).
 
 ## Cuidados
 - O modelo WASM precisa de `graphOptimizationLevel: 'disabled'`; com otimização ele passa de 6 GB de memória ao carregar.
 - `[hidden]` tem `display:none !important` em `vidro.css` porque `.botao` e seções com `display` próprio ignoravam o atributo.
-- Velocidade usa `preservesPitch` do navegador; mudar o tom (transpor) ainda não existe.
+- Velocidade usa `preservesPitch` do navegador. Tom: processado no worker para as 5 faixas melódicas (cerca de 10 ms por segundo de áudio por faixa), guardando em memória só o original e o tom atual; a bateria fica como está.
+- Análise salva em `projeto.analise` (versão em `VERSAO_ANALISE`, ao-vivo.js) e ajustes em `projeto.ajustes`. Mudar o formato da análise → subir a versão para reanalisar.
+- Click usa grade de andamento fixo (como multitrack). Música sem click (ao vivo, rubato) precisa de ajuste à mão; ½ e ×2 corrigem BPM dobrado.
+- A guia fala o nome da parte no "1" do compasso anterior; parte pulada não é anunciada e a seguinte é anunciada antes do salto.
+- VS: o arquivo L/R leva a mixagem atual do Mixer (mudo/solo/volume) na direita. Monta tudo em memória: músicas longas no celular podem faltar memória.
 - Gravação: microfone sem cancelamento de eco/ruído (estraga instrumento); orientar uso de fone.
 - WebGPU só com placa de verdade: `webgpuDeVerdade()` no worker recusa adaptador simulado (SwiftShader/llvmpipe), que é mais lento que o WASM.
 - Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".

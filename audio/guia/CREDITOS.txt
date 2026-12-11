@@ -1,0 +1,12 @@
+Guia falada do Ensaio
+
+Palavras geradas uma vez com o Piper TTS (https://github.com/OHF-Voice/piper1-gpl)
+e as vozes brasileiras de domínio público (CC0):
+- masculina: pt_BR-cadu-medium
+- feminina:  pt_BR-faber-medium
+Dataset: https://github.com/OHF-Voice/voice-datasets (CC0)
+
+Para gerar uma palavra nova (ex.: "Coro"):
+  echo "Coro." | python3 -m piper -m pt_BR-cadu-medium.onnx --length-scale 0.9 -f coro.wav
+  ffmpeg -i coro.wav -af "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,apad=pad_dur=0.05,loudnorm=I=-14:TP=-1" -ar 44100 -ac 1 -b:a 64k coro.mp3
+e incluir o nome em PALAVRAS (js/ferramentas.js) e NOMES_PARTES (js/analise-core.js).

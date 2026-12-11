@@ -1,6 +1,6 @@
 # Ensaio
 
-Separe uma música em 6 faixas (voz, guitarra, baixo, bateria, piano, outros), estude com mixer, loop A-B e velocidade, e grave vídeos tocando junto. A IA roda no navegador: a música do usuário não sai do aparelho.
+Separe uma música em 6 faixas (voz, guitarra, baixo, bateria, piano, outros), estude com mixer, loop A-B, velocidade e tom, e grave vídeos tocando junto. Para tocar ao vivo: BPM, tom e partes detectados, click e guia falada em português, contagem e **VS** (.zip com faixas, click, guia e arquivo L/R). A IA roda no navegador: a música do usuário não sai do aparelho.
 
 ## Rodar no computador
 No terminal, dentro desta pasta:
@@ -25,6 +25,9 @@ No ar em https://fbi0l.github.io/ensaio/ (GitHub Pages). Grátis e sem cadastro:
 cd testes && npm i onnxruntime-node @electric-sql/pglite
 node teste-separacao.mjs CAMINHO/htdemucs_6s_fp16weights.onnx   # soma das faixas = mistura
 node teste-banco.mjs   # banco de contas guardado para o futuro (não usado hoje)
+node teste-analise.mjs   # BPM, "1", tom e partes numa música sintética
+node teste-transpor.mjs  # tom muda e a música não sai do lugar
+node teste-vs.mjs        # monta uma VS completa (precisa de ffmpeg)
 ```
 
-Modelo: Demucs htdemucs_6s (Meta, licença MIT).
+Modelo: Demucs htdemucs_6s (Meta, licença MIT). Guia falada: vozes Piper pt_BR (CC0), ver `audio/guia/CREDITOS.txt`.

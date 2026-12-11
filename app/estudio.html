@@ -20,6 +20,7 @@
     <h1 id="titulo" class="titulo-musica">Carregando…</h1>
     <div class="abas" role="tablist" aria-label="Seções do estúdio" id="abas">
       <button role="tab" aria-selected="true" aria-controls="aba-mixer" data-valor="mixer">Mixer</button>
+      <button role="tab" aria-selected="false" aria-controls="aba-vs" data-valor="vs">VS</button>
       <button role="tab" aria-selected="false" aria-controls="aba-gravar" data-valor="gravar">Gravar vídeo</button>
       <button role="tab" aria-selected="false" aria-controls="aba-videos" data-valor="videos">Vídeos <span id="qtd-videos"></span></button>
     </div>
@@ -27,6 +28,7 @@
 
   <main class="pagina">
     <section class="transporte vidro vidro-forte" aria-label="Reprodução">
+      <div class="partes" id="partes" aria-label="Partes da música"></div>
       <div class="onda" id="onda" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <canvas id="canvas-onda"></canvas>
       </div>
@@ -45,6 +47,13 @@
           <input type="range" id="velocidade" min="0.5" max="1.25" step="0.05" value="1" aria-describedby="vel-valor">
           <output id="vel-valor" class="tempo" style="min-width:48px">100%</output>
         </label>
+        <label class="velocidade">
+          <span class="suave">Tom</span>
+          <select id="tom" aria-describedby="tom-status"></select>
+          <span id="tom-status" class="suave" aria-live="polite" style="font-size:.8rem"></span>
+        </label>
+        <label class="linha" title="Um compasso de click (e guia) antes de começar a tocar"><input type="checkbox" id="contagem-antes"> Contagem</label>
+        <span class="chip" id="info-grade" title="Andamento e compasso">… BPM</span>
       </div>
     </section>
 
@@ -54,6 +63,71 @@
       <div class="linha">
         <button class="botao" id="baixar-todas"></button>
         <span class="suave" style="font-size:.85rem">Atalhos: espaço toca/pausa · ← → 5 s · A e B marcam o loop · L liga o loop</span>
+      </div>
+    </section>
+
+    <section id="aba-vs" role="tabpanel" aria-label="Partes, click e VS" hidden>
+      <div class="painel vidro status-analise" id="analise-status" hidden>
+        <span id="analise-texto" aria-live="polite"></span>
+        <div class="progresso" id="analise-barra" hidden><i></i></div>
+      </div>
+      <div class="ao-vivo">
+        <div class="painel vidro">
+          <h2>Click e guia</h2>
+          <div class="campo">
+            <label for="bpm">Andamento (BPM)</label>
+            <div class="linha">
+              <button class="botao redondo" id="bpm-menos" aria-label="Diminuir 1 BPM">−</button>
+              <input type="number" id="bpm" min="30" max="300" step="0.5" inputmode="decimal" class="numero">
+              <button class="botao redondo" id="bpm-mais" aria-label="Aumentar 1 BPM">+</button>
+              <button class="botao" id="bpm-metade" title="Metade do andamento">½</button>
+              <button class="botao" id="bpm-dobro" title="Dobro do andamento">×2</button>
+              <button class="botao" id="tap" title="Toque no ritmo 4 vezes ou mais">Tap</button>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="compasso">Compasso</label>
+            <select id="compasso"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="6">6/8</option></select>
+          </div>
+          <div class="campo">
+            <span class="rotulo">Onde cai o "1"</span>
+            <div class="linha">
+              <button class="botao" id="marcar-um" title="Pare a música no 1 de um compasso e clique">Marcar o "1" aqui</button>
+              <button class="botao redondo" id="um-antes" aria-label="Adiantar o click 10 ms" title="Click 10 ms antes">‹</button>
+              <button class="botao redondo" id="um-depois" aria-label="Atrasar o click 10 ms" title="Click 10 ms depois">›</button>
+            </div>
+          </div>
+          <div class="campo"><label for="som">Som do click</label><select id="som"></select></div>
+          <label class="opcao"><input type="checkbox" id="acento"> Acento no "1"</label>
+          <label class="opcao"><input type="checkbox" id="subdivisao"> Colcheias (click a cada meio tempo)</label>
+          <div class="campo"><label for="voz">Voz da guia</label><select id="voz"></select></div>
+          <button class="botao" id="reanalisar">Analisar a música de novo</button>
+          <p class="suave dica">O click segue um andamento fixo, como nas multitracks. Em gravação ao vivo sem click, ajuste o BPM e o "1" à mão.</p>
+        </div>
+
+        <div class="painel vidro">
+          <h2>Partes</h2>
+          <ol class="lista-partes" id="lista-partes"></ol>
+          <button class="botao" id="nova-parte">+ Nova parte no compasso atual</button>
+          <p class="suave dica">A guia fala o nome de cada parte um compasso antes. Partes marcadas com “Pular” saem ao tocar e na VS.</p>
+        </div>
+
+        <div class="painel vidro">
+          <h2>Baixar VS</h2>
+          <p class="suave dica" style="margin-top:0">Multitrack pronta para tocar ao vivo, no tom escolhido e com a mixagem do Mixer na música.</p>
+          <label class="opcao"><input type="checkbox" id="vs-lr"> Arquivo L/R: click e guia na esquerda, música na direita</label>
+          <label class="opcao"><input type="checkbox" id="vs-separadas"> Faixas separadas (voz, guitarra, baixo…)</label>
+          <label class="opcao"><input type="checkbox" id="vs-click"> Click</label>
+          <label class="opcao"><input type="checkbox" id="vs-guia"> Guia falada</label>
+          <label class="opcao"><input type="checkbox" id="vs-contagem"> 1 compasso de contagem no início</label>
+          <label class="opcao"><input type="checkbox" id="vs-pular"> Cortar as partes marcadas com “Pular”</label>
+          <button class="botao principal grande" id="baixar-vs">Baixar VS (.zip)</button>
+          <div id="vs-progresso" hidden>
+            <span id="vs-texto" class="suave" aria-live="polite"></span>
+            <div class="progresso" id="vs-barra"><i></i></div>
+          </div>
+          <p class="suave dica">Arquivos WAV 44,1 kHz. A velocidade do estúdio não entra na VS.</p>
+        </div>
       </div>
     </section>
 
