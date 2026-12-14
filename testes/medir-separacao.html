@@ -38,6 +38,7 @@ function rodar(v) {
       if (d.tipo === 'fim') { linha.cells[1].textContent = d.criar.toFixed(1) + ' s'; const m = d.tempos.slice(1); linha.cells[3].textContent = (m.reduce((a, b) => a + b, 0) / m.length).toFixed(1) + ' s'; fim(d); }
       if (d.tipo === 'erro') { linha.cells[1].textContent = 'erro: ' + d.mensagem; fim({ erro: d.mensagem }); }
     };
+    w.postMessage({ threads: v.threads, opt: v.opt, pedacos: 3, versao: CONFIG.ORT_VERSAO, url: CONFIG.MODELO_WASM });
     w.onerror = () => { linha.cells[1].textContent = 'o processo caiu (memória?)'; fim({ erro: 'caiu' }); };
   });
 }
