@@ -297,11 +297,15 @@ export function detectarPartes({ croma, energias, inicios, duracao, compasso }) 
     for (let i = i0; i < i1 && i < e.length; i++) { s += e[i] * e[i]; k++; }
     return Math.sqrt(s / (k || 1));
   };
-  const refFaixa = Object.fromEntries(nomesFaixas.map((n) => {
-    const vals = inicios.map((_, b) => energiaCompasso(n, b)).sort((a, b) => a - b);
-    return [n, vals[Math.floor(vals.length * 0.9)] || 1e-6];
-  }));
-  const ener = inicios.map((_, b) => nomesFaixas.map((n) => Math.log10(1e-3 + energiaCompasso(n, b) / refFaixa[n])));
+  const bruta = inicios.map((_, b) => nomesFaixas.map((n) => energiaCompasso(n, b)));
+  const p90 = nomesFaixas.map((_, k) => {
+    const vals = bruta.map((linha) => linha[k]).sort((a, b) => a - b);
+    return vals[Math.floor(vals.length * 0.9)] || 0;
+  });
+  // Faixa quase vazia (ex.: voz numa música instrumental) não pode ser comparada só com ela mesma:
+  // a referência mínima é 5% da faixa mais forte, senão resto de separação vira "tem voz".
+  const piso = Math.max(...p90) * 0.05 || 1e-6;
+  const ener = bruta.map((linha) => linha.map((e, k) => Math.log10(1e-3 + e / Math.max(p90[k], piso))));
   const iVoz = nomesFaixas.indexOf('voz');
 
   // Matrizes de semelhança: notas (com contexto de 2 compassos) e instrumentação.
@@ -384,16 +388,21 @@ export function detectarPartes({ croma, energias, inicios, duracao, compasso }) 
     return s / n;
   };
   const vozDe = (s) => {
-    let v = 0;
-    for (let b = s.ini; b < s.fim; b++) v += ener[b][iVoz];
-    return v / (s.fim - s.ini);
+    let v = 0, total = 0, rel = 0;
+    for (let b = s.ini; b < s.fim; b++) {
+      rel += ener[b][iVoz];
+      v += bruta[b][iVoz];
+      total += bruta[b].reduce((x, y) => x + y, 0);
+    }
+    // Tem voz se ela é forte para a própria faixa E pesa na mistura (não é só vazamento).
+    return rel / (s.fim - s.ini) > -0.9 && v > 0.08 * total;
   };
   const forcaDe = (s) => {
     let v = 0;
     for (let b = s.ini; b < s.fim; b++) v += ener[b].reduce((x, y) => x + y, 0);
     return v / (s.fim - s.ini);
   };
-  segs.forEach((s) => { s.voz = vozDe(s) > -0.9; s.forca = forcaDe(s); });
+  segs.forEach((s) => { s.voz = vozDe(s); s.forca = forcaDe(s); });
   let grupo = 0;
   for (let i = 0; i < segs.length; i++) {
     if (segs[i].grupo != null) continue;
@@ -434,9 +443,10 @@ export function detectarPartes({ croma, energias, inicios, duracao, compasso }) 
   const partes = segs.map((s, i) => {
     let nome = nomeGrupo.get(s.grupo);
     if (!s.voz) {
-      if (primeiraVoz === -1 ? i === 0 : i < primeiraVoz) nome = 'intro';
-      else if (i > ultimaVoz) nome = 'final';
-      else nome = s.fim - s.ini <= 8 ? 'interludio' : 'instrumental';
+      const semVoz = primeiraVoz === -1;
+      if (semVoz ? i === 0 : i < primeiraVoz) nome = 'intro';
+      else if (semVoz ? i === segs.length - 1 : i > ultimaVoz) nome = 'final';
+      else nome = !semVoz && s.fim - s.ini <= 8 ? 'interludio' : 'instrumental';
     }
     return { inicio: Math.round(inicios[s.ini] * 1000) / 1000, nome, numero: null, pular: false };
   });

@@ -44,5 +44,21 @@ for (const caso of [{ bpm: 124, anacruse: 0.37 }, { bpm: 72, anacruse: 0.9 }, { 
   }
   conferir(acertos >= m.verdade.length - 3, `partes: ${acertos} de ${m.verdade.length - 1} divisões com início e nome certos`);
 }
+// Música instrumental: a faixa de voz só tem vazamento (como sai da separação).
+{
+  const m = gerarMusica({ bpm: 120, anacruse: 0.015 });
+  const { faixas, taxa } = m;
+  const n = faixas.voz.length;
+  for (let i = 0; i < n; i++) faixas.voz[i] = 0.01 * (faixas.guitarra[i] + faixas.piano[i]);
+  const mix = new Float32Array(n), harmonico = new Float32Array(n);
+  for (const [nome, f] of Object.entries(faixas)) for (let i = 0; i < n; i++) { mix[i] += f[i]; if (nome !== 'bateria') harmonico[i] += f[i]; }
+  const energias = Object.fromEntries(Object.entries(faixas).map(([k, v]) => [k, rms(v, taxa)]));
+  const r = analisar({ mix, harmonico, baixo: faixas.baixo, energias, taxa });
+  const nomes = r.partes.map((p) => p.nome);
+  console.log('\n== Instrumental (voz só com vazamento)\n   achou:', r.partes.map((p) => `${NOMES_PARTES[p.nome]}${p.numero ? ` ${p.numero}` : ''}@${p.inicio.toFixed(1)}`).join(' | '));
+  conferir(!nomes.some((x) => ['verso', 'refrao', 'pre-refrao', 'ponte'].includes(x)), 'nenhuma parte cantada numa música sem voz');
+  conferir(nomes[0] === 'intro' && (nomes.length < 2 || nomes.at(-1) === 'final'), 'começa com Intro e termina com Final');
+  conferir(nomes.filter((x) => x === 'final').length <= 1, 'só um Final');
+}
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);
