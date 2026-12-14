@@ -51,7 +51,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright) e `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
 - Carga (memória/tempo com músicas longas): `node testes/teste-carga.mjs [minutos…]`; limites: `node testes/teste-limites.mjs`
-- Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min).
+- Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min). **Pode publicar direto, sem perguntar**, depois de testar (decisão do Fabio, 14/12/2026).
 
 ## Cuidados
 - O modelo WASM precisa de `graphOptimizationLevel: 'disabled'`; com otimização ele passa de 6 GB de memória ao carregar.
