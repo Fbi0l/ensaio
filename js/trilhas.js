@@ -51,6 +51,11 @@ export function criarTrilhas(container, { ordem, nomes, picos, mixer }) {
   container.addEventListener('pointerup', () => { arrastando = null; });
   container.addEventListener('pointercancel', () => { arrastando = null; });
 
+  const maiorGeral = () => {
+    let m = 0;
+    for (const p of Object.values(dados)) if (p) for (const v of p) if (v > m) m = v;
+    return m;
+  };
   const cor = (n) => getComputedStyle(document.documentElement).getPropertyValue(`--faixa-${n}`).trim() || '#ff9f1c';
 
   function desenharImagem(l, w, h, dpr, ativa) {
@@ -63,10 +68,11 @@ export function criarTrilhas(container, { ordem, nomes, picos, mixer }) {
     g.fillStyle = cor(l.nome);
     g.globalAlpha = ativa ? 0.9 : 0.22;
     const meio = h / 2;
-    // Normaliza pela própria faixa: instrumento baixo também aparece.
+    // Normaliza pela própria faixa (instrumento baixo também aparece), mas sem
+    // ampliar mais de ~6x: faixa quase vazia (só vazamento) aparece quase vazia.
     let max = 0;
     for (const v of p) if (v > max) max = v;
-    const k = max > 0 ? 0.92 / max : 0;
+    const k = max > 0 ? 0.92 / Math.max(max, maiorGeral() * 0.15) : 0;
     const colunas = Math.max(1, Math.floor(w));
     for (let x = 0; x < colunas; x++) {
       const i0 = Math.floor((x / colunas) * p.length), i1 = Math.max(i0 + 1, Math.floor(((x + 1) / colunas) * p.length));
