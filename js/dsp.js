@@ -69,32 +69,17 @@ export function stft(x, tam, salto, aoQuadro) {
 
 // ---------- WAV ----------
 
-/** Lê WAV PCM 16 bits (o formato que o app gera). */
-export function lerWav(buf) {
-  const v = new DataView(buf);
-  let pos = 12, canais = 2, taxa = 44100, bits = 16, ini = 44, tam = buf.byteLength - 44;
-  while (pos + 8 <= buf.byteLength) {
-    const id = String.fromCharCode(v.getUint8(pos), v.getUint8(pos + 1), v.getUint8(pos + 2), v.getUint8(pos + 3));
-    const t = v.getUint32(pos + 4, true);
-    if (id === 'fmt ') { canais = v.getUint16(pos + 10, true); taxa = v.getUint32(pos + 12, true); bits = v.getUint16(pos + 22, true); }
-    if (id === 'data') { ini = pos + 8; tam = Math.min(t, buf.byteLength - ini); break; }
-    pos += 8 + t + (t & 1);
-  }
-  if (bits !== 16) throw new Error('WAV precisa ser 16 bits.');
-  const n = Math.floor(tam / (2 * canais));
-  const pcm = new Int16Array(buf, ini, n * canais);
-  const saida = Array.from({ length: canais }, () => new Float32Array(n));
-  for (let i = 0; i < n; i++) for (let c = 0; c < canais; c++) saida[c][i] = pcm[i * canais + c] / 32768;
-  return { canais: saida, taxa };
-}
-
-/** Mono com metade da taxa, direto do WAV 16 bits (gasta 4x menos memória). */
+/** Mono com metade da taxa, direto do WAV 16 bits (sem converter os canais inteiros). */
 export function monoReduzido(buf) {
-  const { canais, taxa } = lerWav(buf);
-  const [l, r = l] = canais;
-  const n = Math.floor(l.length / 2);
+  const { pcm, canais, taxa, n: total } = wavInt16(buf);
+  const n = Math.floor(total / 2);
   const m = new Float32Array(n);
-  for (let i = 0; i < n; i++) m[i] = (l[2 * i] + r[2 * i] + l[2 * i + 1] + r[2 * i + 1]) * 0.25;
+  const k = 1 / (32768 * 2 * canais);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 2 * i * canais, fim = j + 2 * canais; j < fim; j++) s += pcm[j];
+    m[i] = s * k;
+  }
   return { mono: m, taxa: taxa / 2 };
 }
 
@@ -111,22 +96,56 @@ export function wavCabecalho(amostras, canais, taxa) {
   return new Uint8Array(b);
 }
 
-export function pcm16(canais) {
+/** WAV 16 bits a partir de canais Float32, numa única alocação (sem cópia extra). */
+export function wavBytes(canais, taxa) {
   const n = canais[0].length, c = canais.length;
-  const out = new Int16Array(n * c);
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < c; k++) {
-      const s = canais[k][i];
-      out[i * c + k] = (s > 1 ? 1 : s < -1 ? -1 : s) * 0x7fff;
+  const out = new Uint8Array(44 + n * c * 2);
+  out.set(wavCabecalho(n, c, taxa));
+  const pcm = new Int16Array(out.buffer, 44, n * c);
+  for (let k = 0; k < c; k++) {
+    const x = canais[k];
+    for (let i = 0, j = k; i < n; i++, j += c) {
+      const s = x[i];
+      pcm[j] = (s > 1 ? 1 : s < -1 ? -1 : s) * 0x7fff;
     }
   }
-  return new Uint8Array(out.buffer);
+  return out;
 }
 
-export function wavBytes(canais, taxa) {
-  const cab = wavCabecalho(canais[0].length, canais.length, taxa);
-  const dados = pcm16(canais);
-  const out = new Uint8Array(cab.length + dados.length);
-  out.set(cab); out.set(dados, cab.length);
-  return out;
+/** Visão Int16 (sem copiar) dos dados de um WAV 16 bits: { pcm, canais, taxa, n }. */
+export function wavInt16(buf) {
+  const v = new DataView(buf);
+  let pos = 12, canais = 2, taxa = 44100, ini = 44, tam = buf.byteLength - 44;
+  while (pos + 8 <= buf.byteLength) {
+    const id = String.fromCharCode(v.getUint8(pos), v.getUint8(pos + 1), v.getUint8(pos + 2), v.getUint8(pos + 3));
+    const t = v.getUint32(pos + 4, true);
+    if (id === 'fmt ') { canais = v.getUint16(pos + 10, true); taxa = v.getUint32(pos + 12, true); }
+    if (id === 'data') { ini = pos + 8; tam = Math.min(t, buf.byteLength - ini); break; }
+    pos += 8 + t + (t & 1);
+  }
+  const n = Math.floor(tam / (2 * canais));
+  const pcm = ini % 2 === 0 ? new Int16Array(buf, ini, n * canais) : new Int16Array(buf.slice(ini, ini + n * canais * 2));
+  return { pcm, canais, taxa, n };
+}
+
+/** Um canal de um PCM 16 bits intercalado, em Float32. */
+export function canalFloat({ pcm, canais, n }, c) {
+  const x = new Float32Array(n);
+  for (let i = 0, j = c; i < n; i++, j += canais) x[i] = pcm[j] / 32768;
+  return x;
+}
+
+/** Nível (RMS aproximado) e forma de onda resumida de um PCM 16 bits estéreo intercalado. */
+export function resumoInt16(pcm, canais = 2, colunas = 600) {
+  const n = Math.floor(pcm.length / canais);
+  let s = 0, k = 0;
+  for (let i = 0; i < n; i += 64) { for (let c = 0; c < canais; c++) { const v = pcm[i * canais + c] / 32768; s += v * v; } k += canais; }
+  const picos = new Float32Array(colunas);
+  const tam = Math.max(1, Math.floor(n / colunas));
+  for (let col = 0; col < colunas; col++) {
+    let m = 0;
+    for (let i = col * tam; i < (col + 1) * tam && i < n; i += 8) { const v = Math.abs(pcm[i * canais]); if (v > m) m = v; }
+    picos[col] = m / 32768;
+  }
+  return { nivel: Math.sqrt(s / Math.max(1, k)), picos };
 }

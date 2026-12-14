@@ -33,6 +33,7 @@ function pedir(acao, dados, aoAvisar, transferir = []) {
 export const analisarMusica = (faixas, aoAvisar) => pedir('analisar', { faixas }, aoAvisar);
 export const transporFaixa = (blob, semitons) => pedir('transpor', { blob, semitons });
 export const montarVS = (dados, aoAvisar) => pedir('vs', dados, aoAvisar);
+export const calcularPicos = (blob, colunas) => pedir('picos', { blob, colunas });
 
 // ---------- Guia falada ----------
 export const VOZES_GUIA = { masculina: 'Masculina', feminina: 'Feminina' };

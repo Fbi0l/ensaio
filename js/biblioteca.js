@@ -5,6 +5,8 @@ import { contarBlocos } from './separacao-core.js';
 import * as db from './armazenamento.js';
 import { avisar, icone, escapar } from './ui.js';
 import { desenharOnda } from './onda.js';
+import { registrar, botaoInstalar, receberArquivos } from './instalar.js';
+import { podeSeparar, ehCelular } from './limites.js';
 
 const $ = (id) => document.getElementById(id);
 let ocupado = false;
@@ -13,6 +15,8 @@ $('logo').innerHTML = icone('musica');
 $('icone-envio').innerHTML = icone('mais');
 
 db.pedirArmazenamentoPersistente();
+registrar({ ocupado: () => ocupado });
+botaoInstalar();
 
 // ---------- Envio ----------
 const envio = $('envio');
@@ -21,6 +25,7 @@ $('arquivo').addEventListener('change', (e) => { const f = e.target.files[0]; e.
 ['dragleave', 'drop'].forEach((t) => envio.addEventListener(t, (e) => { e.preventDefault(); envio.classList.remove('arrastando'); }));
 envio.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) processar(f); });
 $('cancelar').addEventListener('click', () => { cancelarSeparacao(); });
+receberArquivos((f) => processar(f));
 
 function mostrarProgresso(titulo, pct, detalhe) {
   $('processando').hidden = false;
@@ -42,7 +47,9 @@ async function processar(arquivo) {
   try {
     mostrarProgresso('Lendo o arquivo…', 2, arquivo.name);
     const audio = await decodificarArquivo(arquivo);
-    if (audio.duracao > 15 * 60) throw new Error('Músicas de até 15 minutos.');
+    const estimativa = await navigator.storage?.estimate?.().catch(() => null);
+    const motivo = podeSeparar(audio.duracao, { memoriaGB: navigator.deviceMemory, celular: ehCelular(), estimativa });
+    if (motivo) throw new Error(motivo);
 
     const blocos = contarBlocos(audio.esquerdo.length);
     const { faixas, motor } = await separarAudio(audio, (m) => {

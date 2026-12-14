@@ -43,4 +43,18 @@ for (const st of [2, -3, 5, -5]) {
   conferir(pior < 0.016, `   estalos no lugar (desvio máximo ${(pior * 1000).toFixed(1)} ms)`);
 }
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.');
-process.exit(falhas ? 1 : 0);
+if (falhas) process.exitCode = 1;
+
+// O caminho usado no app (WAV → WAV, um canal por vez) dá o mesmo resultado.
+{
+  const { transporWav } = await import('../js/transpor-core.js');
+  const dsp = await import('../js/dsp.js');
+  const wav = dsp.wavBytes([l, r], taxa);
+  const saida = dsp.wavInt16(transporWav(wav.buffer, 3, dsp).buffer);
+  const [ref] = transpor([l, r], 3);
+  let pior = 0;
+  for (let i = 0; i < n; i++) pior = Math.max(pior, Math.abs(saida.pcm[2 * i] / 32768 - ref[i]));
+  const ok = saida.n === n && pior < 1e-3;
+  console.log(`${ok ? 'OK  ' : 'FALHA'} WAV → WAV igual ao cálculo direto (diferença máxima ${pior.toExponential(1)})`);
+  if (!ok) process.exitCode = 1;
+}

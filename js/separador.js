@@ -1,7 +1,6 @@
 // Ponte entre a tela e o Web Worker da separação.
 import { CONFIG } from './config.js';
 import { FAIXAS } from './separacao-core.js';
-import { gerarWav, energia, picos } from './audio-util.js';
 
 let worker = null;
 const SEM_GPU = 'ensaio-sem-webgpu'; // lembrado quando a placa de vídeo travou neste aparelho
@@ -44,15 +43,8 @@ export function separarAudio({ esquerdo, direito }, aoAvisar, opcoes = {}) {
         aoAvisar?.({ tipo: 'aviso', mensagem: 'A placa de vídeo travou. Continuando pelo processador (mais lento).' });
         separarAudio({ esquerdo, direito }, aoAvisar, { ...opcoes, forcarWasm: true }).then(resolve, reject);
       } else if (m.tipo === 'pronto') {
-        const faixas = {};
-        FAIXAS.forEach((nome, i) => {
-          const [l, r] = m.faixas[i];
-          faixas[nome] = {
-            wav: gerarWav(l, r),
-            nivel: Math.max(energia(l), energia(r)),
-            picos: picos(l),
-          };
-        });
+        rejeitarAtual = null;
+        const faixas = Object.fromEntries(FAIXAS.map((nome, i) => [nome, m.faixas[i]]));
         resolve({ faixas, motor: m.motor });
       } else if (m.tipo === 'erro') {
         reject(new Error(m.mensagem));

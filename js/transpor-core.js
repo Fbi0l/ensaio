@@ -14,43 +14,38 @@ function janelaHann(n) {
   return w;
 }
 
-/** Estica o tempo por `fator` (>1 fica mais longo). Canais compartilham os encaixes. */
-export function esticar(canais, fator) {
-  const n = canais[0].length;
+/**
+ * Onde cada pedaço da saída começa na entrada (WSOLA), decidido no mono.
+ * Separado da aplicação para processar um canal por vez (menos memória).
+ */
+export function calcularEncaixes(mono, fator) {
+  const n = mono.length;
   const ha = HS / fator;
-  const nSaida = Math.ceil(n * fator) + N;
-  const saida = canais.map(() => new Float32Array(nSaida));
-  const w = janelaHann(N);
-  // Mono para comparar, e versão reduzida para a busca grossa.
-  const mono = new Float32Array(n);
-  for (const c of canais) for (let i = 0; i < n; i++) mono[i] += c[i] / canais.length;
   const nd = Math.floor(n / DEC);
   const reduzido = new Float32Array(nd);
   for (let i = 0; i < nd; i++) { let s = 0; for (let k = 0; k < DEC; k++) s += mono[i * DEC + k]; reduzido[i] = s; }
-
   const L = N - HS; // trecho que se sobrepõe
-  let anterior = 0; // posição de entrada do último pedaço usado
-  const quadros = Math.floor((n - N - BUSCA) / ha);
-  for (let q = 0; q <= Math.max(0, quadros); q++) {
+  const quadros = Math.max(0, Math.floor((n - N - BUSCA) / ha));
+  const encaixes = new Int32Array(quadros + 1).fill(-1);
+  let anterior = 0;
+  for (let q = 0; q <= quadros; q++) {
     const ideal = Math.round(q * ha);
     let melhor = ideal;
     if (q > 0) {
       const alvo = anterior + HS; // continuação natural do pedaço anterior
-      // Busca grossa
       const lo = Math.max(0, ideal - BUSCA), hi = Math.min(n - N - 1, ideal + BUSCA);
       let mv = -Infinity;
       const tdA = Math.floor(alvo / DEC), Ld = Math.floor(L / DEC);
-      for (let p = lo; p <= hi; p += DEC) {
+      for (let p = lo; p <= hi; p += DEC) { // busca grossa
         const pd = Math.floor(p / DEC);
         let s = 0, e = 0;
         for (let i = 0; i < Ld; i += 2) { const a = reduzido[pd + i]; s += a * reduzido[tdA + i]; e += a * a; }
         const v = s / Math.sqrt(e + 1e-9);
         if (v > mv) { mv = v; melhor = p; }
       }
-      // Ajuste fino
       const c0 = melhor;
       mv = -Infinity;
-      for (let p = Math.max(lo, c0 - DEC); p <= Math.min(hi, c0 + DEC); p++) {
+      for (let p = Math.max(lo, c0 - DEC); p <= Math.min(hi, c0 + DEC); p++) { // ajuste fino
         let s = 0, e = 0;
         for (let i = 0; i < L; i += 2) { const a = mono[p + i]; s += a * mono[alvo + i]; e += a * a; }
         const v = s / Math.sqrt(e + 1e-9);
@@ -58,14 +53,30 @@ export function esticar(canais, fator) {
       }
     }
     if (melhor + N > n) break;
-    const destino = q * HS;
-    for (let c = 0; c < canais.length; c++) {
-      const src = canais[c], dst = saida[c];
-      for (let i = 0; i < N; i++) dst[destino + i] += src[melhor + i] * w[i];
-    }
+    encaixes[q] = melhor;
     anterior = melhor;
   }
+  return encaixes;
+}
+
+/** Monta um canal esticado a partir dos encaixes. */
+export function aplicarEncaixes(x, encaixes, fator) {
+  const saida = new Float32Array(Math.ceil(x.length * fator) + N);
+  const w = janelaHann(N);
+  for (let q = 0; q < encaixes.length && encaixes[q] >= 0; q++) {
+    const src = encaixes[q], dst = q * HS;
+    for (let i = 0; i < N; i++) saida[dst + i] += x[src + i] * w[i];
+  }
   return saida;
+}
+
+/** Estica o tempo por `fator` (>1 fica mais longo). Canais compartilham os encaixes. */
+export function esticar(canais, fator) {
+  const n = canais[0].length;
+  const mono = new Float32Array(n);
+  for (const c of canais) for (let i = 0; i < n; i++) mono[i] += c[i] / canais.length;
+  const encaixes = calcularEncaixes(mono, fator);
+  return canais.map((c) => aplicarEncaixes(c, encaixes, fator));
 }
 
 // Sinc com janela de Kaiser, tabela de fases fracionárias.
@@ -110,6 +121,30 @@ export function reamostrar(x, razao, n) {
       for (let k = 0; k < TAPS; k++) { const p = ini + k; if (p >= 0 && p < x.length) s += x[p] * tab[off + k]; }
     }
     out[i] = s;
+  }
+  return out;
+}
+
+/**
+ * Muda o tom de um WAV 16 bits e devolve outro WAV, um canal por vez
+ * (pico de memória ≈ 3 canais em Float32 em vez de ~10).
+ */
+export function transporWav(buf, semitons, { wavInt16, canalFloat, wavCabecalho }) {
+  const fonte = wavInt16(buf);
+  const { pcm, canais, n, taxa } = fonte;
+  const out = new Uint8Array(44 + n * canais * 2);
+  out.set(wavCabecalho(n, canais, taxa));
+  const destino = new Int16Array(out.buffer, 44, n * canais);
+  if (!semitons) { destino.set(pcm); return out; }
+  const razao = 2 ** (semitons / 12);
+  let mono = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let c = 0; c < canais; c++) s += pcm[i * canais + c]; mono[i] = s / (32768 * canais); }
+  const encaixes = calcularEncaixes(mono, razao);
+  mono = null;
+  for (let c = 0; c < canais; c++) {
+    const esticado = aplicarEncaixes(canalFloat(fonte, c), encaixes, razao);
+    const z = reamostrar(esticado, razao, n);
+    for (let i = 0, j = c; i < n; i++, j += canais) { const v = z[i]; destino[j] = (v > 1 ? 1 : v < -1 ? -1 : v) * 0x7fff; }
   }
   return out;
 }

@@ -1,6 +1,6 @@
 # Ensaio
 
-Separe uma música em 6 faixas (voz, guitarra, baixo, bateria, piano, outros), estude com mixer, loop A-B, velocidade e tom, e grave vídeos tocando junto. Para tocar ao vivo: BPM, tom e partes detectados, click e guia falada em português, contagem e **VS** (.zip com faixas, click, guia e arquivo L/R). A IA roda no navegador: a música do usuário não sai do aparelho.
+Separe uma música em 6 faixas (voz, guitarra, baixo, bateria, piano, outros), estude com mixer, loop A-B, velocidade e tom, e grave vídeos tocando junto. Para tocar ao vivo: BPM, tom e partes detectados, click e guia falada em português, contagem e **VS** (.zip com faixas, click, guia e arquivo L/R). A IA roda no navegador: a música do usuário não sai do aparelho. Instalável no PC e no celular (PWA), funciona sem internet depois da primeira música.
 
 ## Rodar no computador
 No terminal, dentro desta pasta:

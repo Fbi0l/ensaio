@@ -2,12 +2,18 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#120b05">
   <title>Estúdio · Ensaio</title>
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" href="../icones/icone.svg" type="image/svg+xml">
+  <link rel="icon" href="../icones/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ensaio">
   <link rel="stylesheet" href="../css/vidro.css">
   <link rel="stylesheet" href="../css/app.css">
 </head>
@@ -32,6 +38,7 @@
       <div class="onda" id="onda" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <canvas id="canvas-onda"></canvas>
       </div>
+      <div class="trilhas" id="trilhas" role="group" aria-label="Faixas separadas"></div>
       <div class="controles">
         <button class="botao redondo" id="inicio" aria-label="Voltar ao início (ou ao início do loop)" title="Voltar (Home)"></button>
         <button class="botao principal tocar" id="tocar" aria-label="Tocar" title="Tocar/pausar (espaço)"></button>
@@ -54,6 +61,7 @@
         </label>
         <label class="linha" title="Um compasso de click (e guia) antes de começar a tocar"><input type="checkbox" id="contagem-antes"> Contagem</label>
         <span class="chip" id="info-grade" title="Andamento e compasso">… BPM</span>
+        <button class="botao" id="ver-trilhas" aria-pressed="true" aria-controls="trilhas" title="Mostrar cada faixa numa linha">Faixas separadas</button>
       </div>
     </section>
 

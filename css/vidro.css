@@ -169,3 +169,19 @@ a { color: var(--cor-neon); }
   --parte-tag: #f7a072;
   --parte-final: #a3b1c6;
 }
+
+/* App instalável */
+.botao.instalar { gap: 8px; }
+.dialogo { max-width: min(440px, calc(100% - 32px)); padding: 24px; color: var(--cor-texto); border: 1px solid var(--vidro-borda); border-radius: var(--raio, 22px); }
+.dialogo::backdrop { background: rgb(0 0 0 / .6); }
+.dialogo h2 { margin-top: 0; font-size: 1.2rem; }
+.dialogo ol { padding-left: 1.2em; display: grid; gap: 8px; }
+/* Janela do app instalado no PC sem barra de título (Window Controls Overlay) */
+@media (display-mode: window-controls-overlay) {
+  .topo { margin-top: max(env(titlebar-area-height, 0px), 0px); }
+  body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: env(titlebar-area-height, 0px); -webkit-app-region: drag; app-region: drag; z-index: 10; }
+}
+/* Celular instalado: respeita o entalhe e a barra de gestos */
+@supports (padding: env(safe-area-inset-top)) {
+  body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+}

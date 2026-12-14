@@ -18,7 +18,15 @@ export function crc32(partes, crc = 0) {
 }
 
 /**
- * @param arquivos [{ nome: string, partes: Uint8Array[] }]
+ * Um arquivo pronto para o ZIP: o CRC é calculado agora e os dados viram Blob,
+ * para não segurar todos os arquivos em memória até o fim.
+ */
+export function entradaZip(nome, partes) {
+  return { nome, crc: crc32(partes), tam: partes.reduce((s, p) => s + p.length, 0), blob: new Blob(partes) };
+}
+
+/**
+ * @param arquivos [{ nome, partes: Uint8Array[] }] ou [{ nome, blob, crc, tam }] (de entradaZip)
  * @returns {Blob}
  */
 export function criarZip(arquivos) {
@@ -31,14 +39,14 @@ export function criarZip(arquivos) {
   const data = ((agora.getFullYear() - 1980) << 9) | ((agora.getMonth() + 1) << 5) | agora.getDate();
   for (const a of arquivos) {
     const nome = enc.encode(a.nome);
-    const tam = a.partes.reduce((s, p) => s + p.length, 0);
-    const crc = crc32(a.partes);
+    const tam = a.blob ? a.tam : a.partes.reduce((s, p) => s + p.length, 0);
+    const crc = a.blob ? a.crc : crc32(a.partes);
     const loc = new DataView(new ArrayBuffer(30));
     loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true);
     loc.setUint16(8, 0, true); loc.setUint16(10, hora, true); loc.setUint16(12, data, true);
     loc.setUint32(14, crc, true); loc.setUint32(18, tam, true); loc.setUint32(22, tam, true);
     loc.setUint16(26, nome.length, true); loc.setUint16(28, 0, true);
-    blocos.push(new Uint8Array(loc.buffer), nome, ...a.partes);
+    blocos.push(new Uint8Array(loc.buffer), nome, ...(a.blob ? [a.blob] : a.partes));
     const cen = new DataView(new ArrayBuffer(46));
     cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
     cen.setUint16(10, 0, true); cen.setUint16(12, hora, true); cen.setUint16(14, data, true);

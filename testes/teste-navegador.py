@@ -13,11 +13,11 @@ with sync_playwright() as p:
     pg.goto(URL+'/app/index.html')
     pid=pg.evaluate("""async () => {
       const { gerarMusica } = await import('/testes/musica-sintetica.mjs');
-      const { gerarWav, energia, picos } = await import('/js/audio-util.js');
+      const { wavBytes, wavInt16, resumoInt16 } = await import('/js/dsp.js');
       const db = await import('/js/armazenamento.js');
       const m = gerarMusica({ bpm: 124, taxa: 44100, anacruse: 0.37 });
       const faixas = {};
-      for (const [n, x] of Object.entries(m.faixas)) faixas[n] = { wav: gerarWav(x, x), nivel: energia(x), picos: picos(x) };
+      for (const [n, x] of Object.entries(m.faixas)) { const b = wavBytes([x, x], 44100); faixas[n] = { wav: new Blob([b], { type: 'audio/wav' }), ...resumoInt16(wavInt16(b.buffer).pcm) }; }
       const p = { id: db.novoId(), titulo: 'Música de teste', duracao: m.duracao, criadoEm: Date.now(), motor: 'teste', faixas };
       await db.salvarProjeto(p);
       return p.id;

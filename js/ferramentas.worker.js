@@ -1,8 +1,8 @@
 // Worker das ferramentas de VS: análise (BPM, tom, partes), mudar o tom e montar a VS.
 // Tudo no aparelho; nada sai do navegador.
 import { analisar, QUADRO_ENERGIA } from './analise-core.js';
-import { monoReduzido, lerWav, wavBytes } from './dsp.js';
-import { transpor } from './transpor-core.js';
+import { monoReduzido, wavInt16, canalFloat, wavCabecalho, resumoInt16 } from './dsp.js';
+import { transporWav } from './transpor-core.js';
 import { montarVS } from './vs-core.js';
 import { criarZip } from './zip.js';
 
@@ -35,9 +35,7 @@ async function fazerAnalise(id, { faixas }) {
 }
 
 async function fazerTranspor(id, { blob, semitons }) {
-  const { canais, taxa } = lerWav(await blob.arrayBuffer());
-  const saida = transpor(canais, semitons);
-  return new Blob([wavBytes(saida, taxa)], { type: 'audio/wav' });
+  return new Blob([transporWav(await blob.arrayBuffer(), semitons, { wavInt16, canalFloat, wavCabecalho })], { type: 'audio/wav' });
 }
 
 async function fazerVS(id, dados) {
@@ -48,7 +46,12 @@ async function fazerVS(id, dados) {
   return criarZip(arquivos);
 }
 
-const ACOES = { analisar: fazerAnalise, transpor: fazerTranspor, vs: fazerVS };
+async function fazerPicos(id, { blob, colunas }) {
+  const { pcm, canais } = wavInt16(await blob.arrayBuffer());
+  return resumoInt16(pcm, canais, colunas).picos;
+}
+
+const ACOES = { analisar: fazerAnalise, transpor: fazerTranspor, vs: fazerVS, picos: fazerPicos };
 
 onmessage = async (ev) => {
   const { id, acao, dados } = ev.data;

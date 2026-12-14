@@ -1,6 +1,7 @@
 // Web Worker da separação: carrega o onnxruntime-web, baixa o modelo
 // (uma vez só, guardado no Cache Storage) e processa o áudio sem travar a tela.
-import { separar, N_AMOSTRAS } from './separacao-core.js';
+import { separar, N_AMOSTRAS, TAXA } from './separacao-core.js';
+import { wavCabecalho, resumoInt16 } from './dsp.js';
 
 let ort = null;
 let sessao = null;
@@ -147,8 +148,13 @@ self.onmessage = async (ev) => {
     const faixas = await separar(rodar, msg.esquerdo, msg.direito,
       (feito, total) => avisar('progresso', { feito, total, segundos: (performance.now() - inicio) / 1000 }),
       () => false); // cancelar = a tela descarta o worker (separador.js)
-    const transferir = faixas.flat().map((c) => c.buffer);
-    self.postMessage({ tipo: 'pronto', faixas, motor }, transferir);
+    // Cada faixa já sai como arquivo WAV (Blob): a tela não precisa montar nada
+    // e o navegador pode guardar o Blob fora da memória da aba.
+    const prontas = faixas.map((pcm) => ({
+      wav: new Blob([wavCabecalho(pcm.length / 2, 2, TAXA), pcm], { type: 'audio/wav' }),
+      ...resumoInt16(pcm),
+    }));
+    self.postMessage({ tipo: 'pronto', faixas: prontas, motor });
   } catch (e) {
     if (e.gpu) return avisar('gpu-falhou', { mensagem: e.message });
     avisar('erro', { mensagem: e.message === 'cancelado' ? 'cancelado' : (e.message || String(e)) });

@@ -11,7 +11,7 @@ console.log('in',sess.inputNames,'out',sess.outputNames);
 const t0=Date.now();
 const res = await separar(async (x)=>{ const o=await sess.run({mix:new ort.Tensor('float32',x,[1,2,N_AMOSTRAS])}); return o.stems.data; }, L, R, (a,b)=>console.log('bloco',a,'/',b, ((Date.now()-t0)/1000).toFixed(1)+'s'));
 let erro=0, ref=0; const energia=FAIXAS.map(()=>0);
-for (let i=0;i<n;i++){ let s=0; FAIXAS.forEach((f,k)=>{s+=res[k][0][i]; energia[k]+=res[k][0][i]**2;}); erro+=(s-L[i])**2; ref+=L[i]**2; }
+for (let i=0;i<n;i++){ let s=0; FAIXAS.forEach((f,k)=>{const v=res[k][2*i]/32767; s+=v; energia[k]+=v**2;}); erro+=(s-L[i])**2; ref+=L[i]**2; }
 console.log('erro relativo soma vs mistura', (erro/ref).toFixed(4));
 FAIXAS.forEach((f,k)=>console.log(f, (energia[k]/ref).toFixed(3)));
 console.log('tempo total', ((Date.now()-t0)/1000).toFixed(1),'s para',seg,'s de áudio');

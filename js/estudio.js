@@ -7,6 +7,9 @@ import { formatarTempo } from './audio-util.js';
 import { desenharOnda } from './onda.js';
 import { avisar, abas, icone, escapar, baixarArquivo, nomeArquivo, NOMES_FAIXAS, ORDEM_FAIXAS } from './ui.js';
 import { iniciarAoVivo } from './ao-vivo.js';
+import { registrar } from './instalar.js';
+import { criarTrilhas } from './trilhas.js';
+import { calcularPicos } from './ferramentas.js';
 
 const $ = (id) => document.getElementById(id);
 const LIMIAR_SILENCIO = 0.004;
@@ -30,6 +33,7 @@ const faixasBlob = Object.fromEntries(ORDEM_FAIXAS.map((n) => [n, projeto.faixas
 const RETORNO = { click: 'Click', guia: 'Guia' };
 const mixer = new Mixer({ ...faixasBlob, click: null, guia: null }, { retorno: Object.keys(RETORNO) });
 await mixer.pronto();
+registrar({ ocupado: () => mixer.tocando });
 
 let timerSalvar = null;
 function salvar() {
@@ -160,6 +164,26 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'l') alternarLoop();
 });
 
+// ---------- Faixas separadas (uma linha por instrumento) ----------
+const trilhas = criarTrilhas($('trilhas'), {
+  ordem: ORDEM_FAIXAS, nomes: NOMES_FAIXAS, mixer,
+  picos: Object.fromEntries(ORDEM_FAIXAS.map((n) => [n, projeto.faixas[n].picos])),
+});
+const verTrilhas = (mostrar) => {
+  $('trilhas').hidden = !mostrar;
+  $('ver-trilhas').setAttribute('aria-pressed', mostrar);
+  $('ver-trilhas').classList.toggle('ligado', mostrar);
+  try { localStorage.setItem('ensaio-trilhas', mostrar ? '1' : '0'); } catch { /* sem armazenamento */ }
+  render();
+};
+$('ver-trilhas').addEventListener('click', () => verTrilhas($('trilhas').hidden));
+// Onda detalhada (muito mais pontos) calculada no worker, sem travar a tela.
+(async () => {
+  for (const n of ORDEM_FAIXAS) {
+    try { trilhas.atualizarPicos({ [n]: await calcularPicos(faixasBlob[n], 3000) }); render(); } catch { /* fica a onda resumida */ }
+  }
+})();
+
 function render() {
   const dur = mixer.duracao || projeto.duracao;
   const t = mixer.tempo;
@@ -185,11 +209,15 @@ function render() {
   }
   const loop = mixer.loop.ativo ? { a: mixer.loop.a / dur, b: mixer.loop.b / dur }
     : (pontoA != null ? { a: pontoA / dur, b: pontoA / dur + 0.002 } : null);
-  desenharOnda($('canvas-onda'), projeto.faixas, { ativas, progresso: t / dur, loop, marcas: aoVivo.marcas() });
+  const marcas = aoVivo.marcas();
+  desenharOnda($('canvas-onda'), projeto.faixas, { ativas, progresso: t / dur, loop, marcas });
+  if (!$('trilhas').hidden) trilhas.desenhar({ progresso: t / dur, loop, ativas, marcas });
 }
 mixer.aoMudar(render);
 window.addEventListener('resize', render);
-render();
+let mostrarTrilhas = true;
+try { mostrarTrilhas = localStorage.getItem('ensaio-trilhas') !== '0'; } catch { /* padrão: mostrar */ }
+verTrilhas(mostrarTrilhas);
 
 // ---------- Abas ----------
 document.body.dataset.aba = 'mixer';

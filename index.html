@@ -2,15 +2,21 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ensaio · Separe as faixas de qualquer música e grave seus vídeos tocando junto</title>
-  <meta name="description" content="Separe voz, guitarra, baixo, bateria, piano e outros instrumentos de uma música direto no navegador. Estude com loop e velocidade e grave vídeos tocando junto.">
+  <meta name="description" content="Separe voz, guitarra, baixo, bateria, piano e outros instrumentos de uma música direto no aparelho. Estude com loop, velocidade e tom, gere click e guia, baixe a VS e grave vídeos tocando junto. Instale no PC e no celular.">
   <meta name="theme-color" content="#120b05">
   <meta property="og:title" content="Ensaio · Separe as faixas e grave tocando junto">
   <meta property="og:description" content="6 faixas separadas por IA no seu navegador, mixer de estudo e gravação de vídeo.">
   <meta property="og:type" content="website">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="icon" href="icones/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ensaio">
   <link rel="stylesheet" href="css/vidro.css">
   <link rel="stylesheet" href="css/app.css">
   <style>
@@ -26,6 +32,8 @@
     .recursos article { padding: 22px; display: grid; gap: 8px; }
     .recursos h3 { font-size: 1.1rem; }
     .recursos p { margin: 0; }
+    .instalacao { padding: 24px; margin-top: 18px; display: grid; gap: 10px; }
+    .instalacao ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
     footer { width: min(1180px, calc(100% - 24px)); margin: 0 auto 30px; font-size: .85rem; }
   </style>
 </head>
@@ -62,11 +70,29 @@
       <article class="vidro revelar"><h3>6 faixas separadas</h3><p class="suave">Voz, guitarra, baixo, bateria, piano e o resto, com o modelo Demucs (Meta), rodando no seu computador.</p></article>
       <article class="vidro revelar"><h3>Mixer de estudo</h3><p class="suave">Volume, mudo e solo por instrumento. Um clique para o karaokê ou para tirar só o seu instrumento.</p></article>
       <article class="vidro revelar"><h3>Loop e velocidade</h3><p class="suave">Marque A e B no trecho difícil e diminua até 50% sem mudar o tom.</p></article>
+      <article class="vidro revelar"><h3>Mude o tom</h3><p class="suave">Suba ou desça até 6 semitons para cantar ou tocar no seu tom, sem mudar o andamento.</p></article>
+      <article class="vidro revelar"><h3>Click, guia e VS</h3><p class="suave">BPM, tom e partes detectados sozinhos, click e guia falada em português, e a VS pronta para o culto ou o show (.zip com faixas, click, guia e L/R).</p></article>
       <article class="vidro revelar"><h3>Grave tocando junto</h3><p class="suave">Câmera + microfone + a banda, num vídeo pronto para Reels, TikTok, Shorts ou YouTube.</p></article>
+    </section>
+
+    <section class="instalacao vidro revelar" aria-labelledby="t-instalar">
+      <h2 id="t-instalar">Instale no PC e no celular</h2>
+      <p class="suave">O Ensaio vira um app de verdade: ícone próprio, tela cheia e funciona sem internet depois da primeira música.</p>
+      <ul class="suave">
+        <li><b>PC (Chrome ou Edge):</b> clique em <b>Instalar app</b> no topo, ou no ícone de instalar na barra de endereço.</li>
+        <li><b>Android (Chrome):</b> toque em <b>Instalar app</b>, ou no menu ⋮ → <b>Instalar app</b>. Depois, compartilhe uma música de qualquer app direto para o Ensaio.</li>
+        <li><b>iPhone e iPad (Safari):</b> <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>.</li>
+      </ul>
     </section>
   </main>
 
   <footer class="suave">Use apenas músicas que você tem direito de usar. Separação com Demucs (Meta, licença MIT).</footer>
-  <script type="module">import { revelarAoRolar } from './js/ui.js'; revelarAoRolar();</script>
+  <script type="module">
+    import { revelarAoRolar } from './js/ui.js';
+    import { registrar, botaoInstalar } from './js/instalar.js';
+    revelarAoRolar();
+    registrar();
+    botaoInstalar();
+  </script>
 </body>
 </html>

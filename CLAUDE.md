@@ -12,7 +12,8 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 - No ar em https://fbi0l.github.io/ensaio/ (GitHub Pages, ramo `main`, pasta raiz). Cloudflare Pages seria mais rápido (lê `_headers`: COOP/COEP liberam várias threads no WASM) — issue #7.
 
 ## Estrutura de pastas
-/                     index.html (landing), manifest, _headers, robots.txt
+/                     index.html (landing), manifest.webmanifest, sw.js (service worker), _headers, robots.txt
+/icones/, /imagens/   ícones do app instalável (PNG, maskable, apple-touch) e telas do manifesto
 /app/                 telas internas: index.html (Minhas músicas) e estudio.html
 /css/vidro.css        tema (variáveis) e componentes de vidro
 /css/app.css          layout das telas
@@ -28,7 +29,10 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 /js/transpor-core.js  mudar o tom: WSOLA + reamostragem sinc (a bateria não é transposta)
 /js/click-core.js     sons de click, faixa de click, guia falada, contagem, cortes de partes puladas
 /js/vs-core.js, zip.js  monta os WAV da VS e o .zip (sem compressão)
-/js/dsp.js            FFT, STFT, ler/escrever WAV
+/js/dsp.js            FFT, STFT, WAV (wavBytes, wavInt16 sem cópia, resumoInt16 = nível + onda)
+/js/instalar.js       registra o service worker, botão "Instalar app", passo a passo do iPhone, "Abrir com"/"Compartilhar"
+/js/limites.js        duração máxima por memória do aparelho e espaço livre antes de separar
+/js/trilhas.js        faixas visíveis separadamente (uma linha com onda por instrumento, M/S, clicar para ir)
 /audio/guia/          palavras da guia (Piper, vozes CC0; ver CREDITOS.txt)
 /js/gravador.js       câmera/microfone + MediaRecorder (MP4 se suportado, senão WebM)
 /js/armazenamento.js  IndexedDB: `projetos` e `gravacoes`
@@ -45,6 +49,8 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Rodar localmente com os cabeçalhos certos: `python3 testes/servidor.py .` e abrir http://127.0.0.1:8765
 - Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
 - Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright)
+- App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
+- Carga (memória/tempo com músicas longas): `node testes/teste-carga.mjs [minutos…]`; limites: `node testes/teste-limites.mjs`
 - Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min).
 
 ## Cuidados
@@ -58,6 +64,8 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Gravação: microfone sem cancelamento de eco/ruído (estraga instrumento); orientar uso de fone.
 - WebGPU só com placa de verdade: `webgpuDeVerdade()` no worker recusa adaptador simulado (SwiftShader/llvmpipe), que é mais lento que o WASM.
 - GPU que trava (Windows DXGI_ERROR_DEVICE_HUNG, visto em 14/12/2026) deixa o `sessao.run()` pendurado: o worker tem vigia (180 s no 1º pedaço, 90 s nos outros, e "device lost") e avisa `gpu-falhou`; a tela descarta o worker, grava `ensaio-sem-webgpu` no localStorage e recomeça no WASM. Cancelar também descarta o worker (funciona mesmo travado).
+- Service worker: rede primeiro (cópia guardada se cair), motor ONNX guardado para sempre (URL com versão). Acrescenta COOP/COEP (credentialless) às respostas do próprio site: libera threads no WASM sem precisar do Cloudflare (issue #7). A página recarrega 1 vez para ficar isolada. Arquivo novo em js/, css/, app/ ou audio/guia/ → incluir em ARQUIVOS do sw.js (teste-pwa.mjs avisa).
+- Memória (teste-carga, 14/12/2026): separação ~135 MB por minuto de música, faixas WAV ~61 MB/min de espaço. Por isso: separação em janela rolando que já grava 16 bits; worker devolve Blobs WAV; tom e VS trabalham em Int16 e um canal por vez; limites.js recusa música longa demais para o aparelho (PC 8 GB: 15 min; celular 4 GB/iPhone: 6 min) e falta de espaço. Não voltar a guardar a música inteira em Float32.
 - Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
 - Testes no navegador daqui: usar `reduced_motion='reduce'` (o fundo animado com blur trava a CPU sem GPU) e servir o modelo pelo servidor local (o `route.fulfill` de 136 MB é lentíssimo).
 

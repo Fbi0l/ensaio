@@ -1,7 +1,6 @@
-// Utilidades de áudio: decodificar qualquer arquivo para 44,1 kHz estéreo
-// e gerar WAV 16 bits (formato leve e que qualquer programa abre; ver dsp.js).
+// Utilidades de áudio: decodificar qualquer arquivo para 44,1 kHz estéreo e formatar tempo/tamanho.
+// WAV, nível e forma de onda ficam em dsp.js.
 import { TAXA } from './separacao-core.js';
-import { wavBytes } from './dsp.js';
 
 export async function decodificarArquivo(arquivo) {
   const bytes = await arquivo.arrayBuffer();
@@ -27,31 +26,6 @@ async function reamostrar(buf) {
   fonte.connect(ctx.destination);
   fonte.start();
   return ctx.startRendering();
-}
-
-export function gerarWav(esquerdo, direito, taxa = TAXA) {
-  return new Blob([wavBytes([esquerdo, direito], taxa)], { type: 'audio/wav' });
-}
-
-// Nível médio (RMS) da faixa: serve para esconder faixas praticamente vazias.
-export function energia(canal) {
-  let s = 0;
-  const passo = 64;
-  for (let i = 0; i < canal.length; i += passo) s += canal[i] * canal[i];
-  return Math.sqrt(s / Math.max(1, canal.length / passo));
-}
-
-// Forma de onda resumida para desenhar no estúdio.
-export function picos(canal, colunas = 600) {
-  const tam = Math.max(1, Math.floor(canal.length / colunas));
-  const out = new Float32Array(colunas);
-  for (let c = 0; c < colunas; c++) {
-    let m = 0;
-    const ini = c * tam;
-    for (let i = ini; i < ini + tam && i < canal.length; i += 8) m = Math.max(m, Math.abs(canal[i]));
-    out[c] = m;
-  }
-  return out;
 }
 
 export function formatarTempo(seg) {
