@@ -37,7 +37,9 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 /js/trilhas.js        faixas visíveis separadamente (uma linha com onda por instrumento, M/S, clicar para ir)
 /audio/guia/          palavras da guia (Piper, vozes CC0; ver CREDITOS.txt)
 /js/gravador.js       câmera/microfone + MediaRecorder (MP4 se suportado, senão WebM)
-/js/armazenamento.js  IndexedDB (versão 2): `projetos`, `gravacoes`, e a separação em andamento: `trabalhos` (arquivo original, feitos/total) e `pedacos` ([trabalho, bloco] → Blobs por faixa)
+/js/armazenamento.js  IndexedDB (versão 3): `projetos`, `gravacoes`, `repertorios` (nome + lista ordenada de ids), e a separação em andamento: `trabalhos` (arquivo original, feitos/total) e `pedacos` ([trabalho, bloco] → Blobs por faixa)
+/js/repertorios.js    "Minhas músicas": criar repertório (setlist), adicionar/ordenar/tirar músicas, "Tocar ao vivo"
+/js/controle-ao-vivo.js  estúdio com `?rep=`: barra Anterior/Próxima, "Seguir sozinho" (no fim abre a próxima já tocando, `&tocar=1`); pedal/teclado com teclas que a pessoa ensina (localStorage `ensaio-pedal`)
 /js/ui.js, onda.js, audio-util.js  componentes e utilidades compartilhadas
 /supabase/migrations/ SQL de contas/plano guardado para o futuro (NÃO usado hoje)
 
@@ -50,7 +52,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 ## Comandos
 - Rodar localmente com os cabeçalhos certos: `python3 testes/servidor.py .` e abrir http://127.0.0.1:8765
 - Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
-- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright), `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular), `python3 testes/teste-continuar.py` (separação interrompida continua idêntica), `python3 testes/teste-opus.py` (compactar: tamanho, sincronia, qualidade) e `python3 testes/teste-fluxo-separar.py` (fluxo inteiro pela tela: escolher → recarregar no meio → Continuar → estúdio com faixas Opus). Os dois últimos usam o modelo de teste do worker (localStorage `ensaio-modelo-teste`=1 liga na tela; só testes)
+- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright), `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular), `python3 testes/teste-continuar.py` (separação interrompida continua idêntica), `python3 testes/teste-opus.py` (compactar: tamanho, sincronia, qualidade) e `python3 testes/teste-repertorio.py` (repertório, pedal, seguir sozinho) e `python3 testes/teste-fluxo-separar.py` (fluxo inteiro pela tela: escolher → recarregar no meio → Continuar → estúdio com faixas Opus). Os dois últimos usam o modelo de teste do worker (localStorage `ensaio-modelo-teste`=1 liga na tela; só testes)
 - Antes de publicar: `node testes/teste-modulos.mjs` (carrega todos os módulos: pega nome repetido e import errado, que o `node --check` não pega)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
 - Privacidade e acessibilidade: `python3 testes/teste-acessibilidade.py` (nenhum terceiro nem cookie ao abrir; axe WCAG 2.2 AA nas páginas públicas e no app)
@@ -74,6 +76,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Separação que continua de onde parou (14/12/2026: o Chrome pôs a aba para dormir no meio de uma música e perdeu tudo): cada trecho pronto vai para `pedacos` no IndexedDB; ao voltar, "Minhas músicas" mostra "Separação pausada · Continuar/Descartar". Para continuar do bloco k, o k−1 é refeito só para remontar a sobreposição (resultado idêntico). O WAV final é montado dos Blobs guardados (sem copiar). Durante a separação: Wake Lock (tela acesa), % no título da aba, aviso ao fechar. Espaço: ~2x durante a separação (limites.js).
 - `modeloDeTeste` (config do worker) existe só para testes; a tela só liga com localStorage `ensaio-modelo-teste`=1.
 - Faixas compactadas (14/12/2026): no fim da separação cada faixa vira Opus 128 kbps em Ogg (~6 MB por minuto de música contra ~61 em WAV). Quem não grava Opus (sem AudioEncoder ou sem tocar Ogg) fica em WAV. Sincronia: o app converte 44,1→48 kHz antes de codificar (o conversor do Chrome atrasava 0,7 ms) e o <audio>/AudioDecoder já descontam o pre-skip — atraso 0 medido. Todo código que lê faixa usa `lerAudio()` (nunca `wavInt16` direto num Blob de faixa). Baixar faixa sai WAV (ação `wav` do worker). "Minhas músicas" oferece compactar músicas antigas em WAV.
+- Pedal Bluetooth de virar página = teclado. Padrão: Espaço tocar/pausar, PageDown/PageUp parte, ] e [ música. A tecla do pedal não age quando o foco está num campo; Espaço/Enter num botão continuam sendo do botão. Apagar uma música tira ela dos repertórios.
 - Contagem: 0, 1 ou 2 compassos (padrão 1) no tocar e na VS; 2 compassos = "um… dois…" + contagem completa. Ajuste antigo sim/não vira 1.
 - Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
 - Testes no navegador daqui: usar `reduced_motion='reduce'` (o fundo animado com blur trava a CPU sem GPU) e servir o modelo pelo servidor local (o `route.fulfill` de 136 MB é lentíssimo).

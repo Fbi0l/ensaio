@@ -374,8 +374,28 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
   if (analise) tudoMudou(); else { preencherTom(); analisar(); }
   if (aj.semitons) aplicarTom(aj.semitons);
 
+  /**
+   * Pula para a próxima parte (delta 1) ou para a anterior (-1), ignorando as puladas.
+   * Para trás: se já passou mais de 2 s do começo da parte atual, volta ao começo dela.
+   */
+  function irParaParte(delta) {
+    if (!analise) return null;
+    const P = analise.partes;
+    const a = parteEm(mixer.tempo)?.i ?? 0;
+    let alvo;
+    if (delta < 0 && mixer.tempo - P[a].inicio > 2) alvo = a;
+    else {
+      alvo = a + delta;
+      while (P[alvo]?.pular) alvo += delta;
+    }
+    if (alvo < 0 || alvo >= P.length) return null;
+    mixer.irPara(P[alvo].inicio);
+    return rotulo(P[alvo]);
+  }
+
   return {
     tocarOuPausar,
+    irParaParte,
     contando: () => !!contando,
     /** Posições (0–1) dos começos de compasso para desenhar a grade na onda. */
     marcas: () => {

@@ -2,7 +2,7 @@
 // do usuário. Nada de áudio vai para servidor (privacidade e custo zero).
 
 const NOME = 'ensaio';
-const VERSAO = 2; // 2: separação que continua de onde parou (trabalhos + pedacos)
+const VERSAO = 3; // 2: separação que continua de onde parou (trabalhos + pedacos); 3: repertórios
 let conexao = null;
 
 function abrir() {
@@ -20,6 +20,8 @@ function abrir() {
       // para continuar depois se a aba for fechada ou o navegador a puser para dormir.
       if (!db.objectStoreNames.contains('trabalhos')) db.createObjectStore('trabalhos', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('pedacos')) db.createObjectStore('pedacos', { keyPath: ['trabalho', 'bloco'] });
+      // Repertórios: listas de músicas para o culto/show, tocadas em sequência.
+      if (!db.objectStoreNames.contains('repertorios')) db.createObjectStore('repertorios', { keyPath: 'id' });
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -47,6 +49,12 @@ async function operar(loja, modo, acao) {
 export const novoId = () => crypto.randomUUID();
 
 export const salvarProjeto = (p) => operar('projetos', 'readwrite', (s) => s.put(p));
+
+// ---------- Repertórios ----------
+export const salvarRepertorio = (r) => operar('repertorios', 'readwrite', (s) => s.put(r));
+export const lerRepertorio = (id) => operar('repertorios', 'readonly', (s) => s.get(id));
+export const listarRepertorios = async () => (await operar('repertorios', 'readonly', (s) => s.getAll())).sort((a, b) => b.criadoEm - a.criadoEm);
+export const apagarRepertorio = (id) => operar('repertorios', 'readwrite', (s) => s.delete(id));
 
 // ---------- Separação em andamento ----------
 export const salvarTrabalho = (t) => operar('trabalhos', 'readwrite', (s) => s.put(t));
@@ -88,6 +96,10 @@ export const listarProjetos = async () =>
 export async function apagarProjeto(id) {
   const gravs = await listarGravacoes(id);
   for (const g of gravs) await apagarGravacao(g.id);
+  // Sai também dos repertórios em que estava.
+  for (const r of await listarRepertorios()) {
+    if (r.musicas.includes(id)) await salvarRepertorio({ ...r, musicas: r.musicas.filter((m) => m !== id) });
+  }
   return operar('projetos', 'readwrite', (s) => s.delete(id));
 }
 

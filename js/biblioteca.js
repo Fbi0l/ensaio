@@ -8,6 +8,7 @@ import { avisar, icone, escapar } from './ui.js';
 import { desenharOnda } from './onda.js';
 import { registrar, botaoInstalar, receberArquivos } from './instalar.js';
 import { podeSeparar, ehCelular } from './limites.js';
+import { mostrarRepertorios } from './repertorios.js';
 
 const $ = (id) => document.getElementById(id);
 let ocupado = false;
@@ -188,6 +189,7 @@ async function listar() {
   const { usado, cota } = await db.espacoUsado();
   $('espaco').textContent = usado ? `${formatarBytes(usado)} usados${cota ? ` de ${formatarBytes(cota)}` : ''}` : '';
   oferecerCompactar(projetos);
+  mostrarRepertorios(projetos);
 }
 
 // ---------- Compactar músicas antigas (guardadas em WAV) ----------

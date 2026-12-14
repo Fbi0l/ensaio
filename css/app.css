@@ -195,3 +195,30 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 .documento .resumo { border-left: 4px solid var(--cor-destaque); background: rgb(255 159 28 / .07); border-radius: 12px; padding: 4px 18px 10px; margin-top: 18px; }
 .documento .resumo h2 { margin-top: .8em; }
 .rodape-doc { margin-top: 2em; }
+
+/* Repertórios (Minhas músicas) */
+.repertorios { display: grid; gap: 14px; margin-top: 28px; }
+.repertorios-topo { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.repertorios-topo h2 { margin: 0; }
+.novo-repertorio input, .nome-rep, .repertorio select { min-height: 42px; padding: .35rem .7rem; border-radius: var(--raio-p);
+  background: rgb(20 10 2 / .55); border: 1px solid var(--vidro-borda); color: var(--cor-texto); font: .95rem var(--fonte); }
+.grade-repertorios { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.repertorio { padding: 18px; display: grid; gap: 12px; align-content: start; }
+.repertorio header { justify-content: space-between; gap: 8px; }
+.nome-rep { flex: 1; min-width: 0; font-weight: 700; font-size: 1.05rem; }
+.musicas-rep { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.musicas-rep li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgb(255 255 255 / .04); }
+.musicas-rep .pos { width: 1.6em; text-align: center; font-weight: 700; color: var(--cor-neon); }
+.musicas-rep .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.musicas-rep .botao.redondo { width: 34px; height: 34px; min-height: 34px; padding: 0; }
+
+/* Barra do repertório no estúdio */
+.barra-repertorio { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 14px; margin: 0 auto 14px; width: min(1180px, calc(100% - 24px)); border-left: 4px solid var(--cor-destaque); }
+.barra-repertorio .rep-info { flex: 1; min-width: 180px; }
+.barra-repertorio .rep-proxima { font-size: .85rem; }
+
+/* Pedal e teclado */
+.lista-pedal { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lista-pedal li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
+.lista-pedal kbd { min-width: 72px; text-align: center; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--vidro-borda); background: rgb(255 255 255 / .06); font: 600 .85rem var(--fonte); }
+.lista-pedal .botao { min-height: 34px; padding: .2rem .6rem; font-size: .85rem; }

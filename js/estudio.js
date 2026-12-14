@@ -10,6 +10,7 @@ import { iniciarAoVivo } from './ao-vivo.js';
 import { registrar } from './instalar.js';
 import { criarTrilhas } from './trilhas.js';
 import { calcularPicos, emWav } from './ferramentas.js';
+import { iniciarControleAoVivo } from './controle-ao-vivo.js';
 
 const $ = (id) => document.getElementById(id);
 const LIMIAR_SILENCIO = 0.004;
@@ -109,7 +110,7 @@ $('atalhos').addEventListener('click', (e) => {
 
 // ---------- Transporte ----------
 const aoVivo = iniciarAoVivo({ projeto, mixer, faixasBlob, salvar });
-const tocarOuPausar = () => Promise.resolve(aoVivo.tocarOuPausar()).catch((e) => avisar(e.message, 'erro'));
+const tocarOuPausar = () => Promise.resolve(aoVivo.tocarOuPausar()).catch((e) => avisar(e.name === 'NotAllowedError' ? 'Toque em ▶ para começar.' : e.message, 'erro'));
 $('tocar').addEventListener('click', tocarOuPausar);
 $('inicio').addEventListener('click', () => mixer.irPara(mixer.loop.ativo ? mixer.loop.a : 0));
 
@@ -157,9 +158,13 @@ onda.addEventListener('keydown', (e) => {
   }
 });
 
+// Pedal/teclado do modo ao vivo (e barra do repertório quando veio de um).
+const tratarPedal = await iniciarControleAoVivo({ projeto, mixer, aoVivo, tocarOuPausar });
+
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+  const emBotao = !!e.target.closest('button') && (e.key === ' ' || e.key === 'Enter');
+  if (tratarPedal(e, emBotao) || emBotao) return;
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); tocarOuPausar(); }
   else if (k === 'arrowright') mixer.irPara(mixer.tempo + 5);
