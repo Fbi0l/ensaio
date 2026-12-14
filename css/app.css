@@ -104,7 +104,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 
 /* Partes da música acima da onda */
 .partes { position: relative; height: 30px; }
-.partes:empty { display: none; }
+.partes:empty { visibility: hidden; } /* reserva o espaço: a tela não pula quando as partes chegam */
 .parte {
   position: absolute; top: 0; bottom: 0; padding: 0 6px; border: 0; border-radius: 8px; cursor: pointer;
   background: color-mix(in srgb, var(--cor-parte) 28%, transparent); color: var(--cor-texto);
@@ -156,6 +156,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 
 /* Faixas separadas: uma linha por instrumento, alinhada com a barra de partes */
 .trilhas { display: grid; gap: 4px; }
+.trilhas:empty { min-height: calc(6 * 44px + 5 * 4px); } /* reserva as 6 linhas enquanto a música carrega */
 .trilha { display: grid; grid-template-columns: 140px 1fr; gap: 8px; align-items: stretch; }
 .trilha-nome { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 8px; border-radius: 10px;
   border-left: 3px solid var(--cor-faixa); background: rgb(255 255 255 / .04); font: 600 .82rem var(--fonte); }
@@ -176,6 +177,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
   .trilha-nome span { flex-basis: 100%; }
   .trilha .mini { width: 24px; height: 20px; font-size: .66rem; }
   .trilha-onda { height: 46px; }
+  .trilhas:empty { min-height: calc(6 * 46px + 5 * 4px); }
   .transporte:has(.trilhas:not([hidden])) .partes,
   .transporte:has(.trilhas:not([hidden])) .onda { margin-left: calc(74px + 6px); }
 }

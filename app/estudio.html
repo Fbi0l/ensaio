@@ -39,6 +39,7 @@
         <canvas id="canvas-onda"></canvas>
       </div>
       <div class="trilhas" id="trilhas" role="group" aria-label="Faixas separadas"></div>
+      <script>try { if (localStorage.getItem('ensaio-trilhas') === '0') document.getElementById('trilhas').hidden = true; } catch { /* padrão: mostrar */ }</script>
       <div class="controles">
         <button class="botao redondo" id="inicio" aria-label="Voltar ao início (ou ao início do loop)" title="Voltar (Home)"></button>
         <button class="botao principal tocar" id="tocar" aria-label="Tocar" title="Tocar/pausar (espaço)"></button>

@@ -48,13 +48,14 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 ## Comandos
 - Rodar localmente com os cabeçalhos certos: `python3 testes/servidor.py .` e abrir http://127.0.0.1:8765
 - Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
-- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright)
+- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright) e `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
 - Carga (memória/tempo com músicas longas): `node testes/teste-carga.mjs [minutos…]`; limites: `node testes/teste-limites.mjs`
 - Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min).
 
 ## Cuidados
 - O modelo WASM precisa de `graphOptimizationLevel: 'disabled'`; com otimização ele passa de 6 GB de memória ao carregar.
+- Botões: nunca trocar o innerHTML de um botão a cada quadro (o toque no ícone se perde); `.botao svg` tem `pointer-events:none`. A tela não pode pular ao carregar: `.partes` e `.trilhas` reservam espaço vazio. `mixer._vez`: o último tocar/pausar da pessoa sempre vale.
 - `[hidden]` tem `display:none !important` em `vidro.css` porque `.botao` e seções com `display` próprio ignoravam o atributo.
 - Velocidade usa `preservesPitch` do navegador. Tom: processado no worker para as 5 faixas melódicas (cerca de 10 ms por segundo de áudio por faixa), guardando em memória só o original e o tom atual; a bateria fica como está.
 - Análise salva em `projeto.analise` (versão em `VERSAO_ANALISE`, ao-vivo.js) e ajustes em `projeto.ajustes`. Mudar o formato da análise → subir a versão para reanalisar.

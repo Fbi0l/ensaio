@@ -190,8 +190,14 @@ function render() {
   $('tempo').textContent = `${formatarTempo(t)} / ${formatarTempo(dur)}`;
   const tocar = $('tocar');
   const emCurso = mixer.tocando || aoVivo.contando();
-  tocar.innerHTML = icone(emCurso ? 'pause' : 'play');
-  tocar.setAttribute('aria-label', emCurso ? 'Pausar' : 'Tocar');
+  // Só troca o ícone quando o estado muda: trocar a cada quadro apagava o símbolo
+  // entre o apertar e o soltar, e o toque no centro do botão não virava clique.
+  const estado = emCurso ? 'pause' : 'play';
+  if (tocar.dataset.icone !== estado) {
+    tocar.dataset.icone = estado;
+    tocar.innerHTML = icone(estado);
+    tocar.setAttribute('aria-label', emCurso ? 'Pausar' : 'Tocar');
+  }
   onda.setAttribute('aria-valuenow', Math.round((t / dur) * 100));
   onda.setAttribute('aria-valuetext', formatarTempo(t));
   $('loop').setAttribute('aria-pressed', mixer.loop.ativo);

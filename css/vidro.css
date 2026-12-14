@@ -95,7 +95,7 @@ a { color: var(--cor-neon); }
 .botao.perigo { color: var(--cor-perigo); }
 .botao.redondo { width: 44px; padding: 0; }
 .botao.grande { min-height: 56px; padding: .8rem 1.6rem; font-size: 1.05rem; }
-.botao svg { width: 20px; height: 20px; flex: none; }
+.botao svg { width: 20px; height: 20px; flex: none; pointer-events: none; } /* o toque no ícone vale para o botão */
 
 /* Campos */
 .campo { display: grid; gap: .35rem; }

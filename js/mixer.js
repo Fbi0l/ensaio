@@ -20,6 +20,7 @@ export class Mixer {
     this.canais = new Map();
     this.loop = { ativo: false, a: 0, b: 0 };
     this.pulos = [];
+    this._vez = 0;
     this.velocidade = 1;
     this.tocando = false;
     this.ouvintes = new Set();
@@ -53,20 +54,36 @@ export class Mixer {
 
   /** Troca o áudio de alguns canais (tom novo, click novo) sem perder a posição. */
   async trocar(mapa) {
+    const carregar = (nome, blob) => new Promise((resolve) => {
+      const c = this.canais.get(nome);
+      const antigo = c.el.src;
+      c.el.addEventListener('loadedmetadata', resolve, { once: true });
+      c.el.addEventListener('error', resolve, { once: true });
+      c.el.src = this._url(blob);
+      c.vazio = false;
+      if (antigo?.startsWith('blob:')) { URL.revokeObjectURL(antigo); this.urls = this.urls.filter((u) => u !== antigo); }
+    });
+    // Só canais de retorno (click, guia): troca com a música tocando, sem parar.
+    if (Object.keys(mapa).every((n) => this.canais.get(n).retorno)) {
+      await Promise.all(Object.entries(mapa).map(([n, blob]) => carregar(n, blob)));
+      for (const n of Object.keys(mapa)) {
+        const { el } = this.canais.get(n);
+        el.currentTime = this.tempo;
+        el.playbackRate = this.velocidade;
+        if (this.tocando) el.play().catch(() => {});
+      }
+      this._avisar();
+      return;
+    }
+    // Faixas da música (tom): pausa, troca e retoma.
     const tocava = this.tocando;
     const t = this.tempo;
     if (tocava) this.pausar();
-    await Promise.all(Object.entries(mapa).map(([nome, blob]) => new Promise((resolve) => {
-      const c = this.canais.get(nome);
-      const antigo = c.el.src;
-      c.el.src = this._url(blob);
-      c.vazio = false;
-      c.el.addEventListener('loadedmetadata', resolve, { once: true });
-      c.el.addEventListener('error', resolve, { once: true });
-      if (antigo?.startsWith('blob:')) { URL.revokeObjectURL(antigo); this.urls = this.urls.filter((u) => u !== antigo); }
-    })));
+    const vez = this._vez;
+    await Promise.all(Object.entries(mapa).map(([n, blob]) => carregar(n, blob)));
     this.irPara(t);
-    if (tocava) await this.tocar();
+    // Se a pessoa apertou tocar/pausar durante a troca, vale o que ela fez.
+    if (tocava && this._vez === vez) await this.tocar();
   }
 
   /** Trechos [{a,b}] que a reprodução pula (partes marcadas como "pular"). */
@@ -83,19 +100,36 @@ export class Mixer {
       el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
   }
 
+  // `_vez` muda a cada tocar/pausar: o último toque da pessoa sempre vale,
+  // mesmo que um play() anterior ainda esteja começando.
   async tocar() {
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
-    if (this.loop.ativo && (this.tempo < this.loop.a || this.tempo >= this.loop.b)) this.irPara(this.loop.a);
-    const t = this.tempo;
-    const ativos = [...this.canais.values()].filter((c) => !c.vazio);
-    for (const { el } of ativos) { el.currentTime = t; el.playbackRate = this.velocidade; }
-    await Promise.all(ativos.map(({ el }) => el.play()));
-    this.tocando = true;
+    const vez = ++this._vez;
+    this.tocando = true; // já marca: um 2º toque logo em seguida é "pausar"
+    this._avisar();
+    try {
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
+      if (this.loop.ativo && (this.tempo < this.loop.a || this.tempo >= this.loop.b)) this.irPara(this.loop.a);
+      const t = this.tempo;
+      const ativos = [...this.canais.values()].filter((c) => !c.vazio);
+      for (const { el } of ativos) { el.currentTime = t; el.playbackRate = this.velocidade; }
+      const r = await Promise.allSettled(ativos.map(({ el }) => el.play()));
+      // Click/guia trocando de áudio bem nesta hora cancelam o próprio play() (AbortError);
+      // a troca já os põe para tocar. Só falha de verdade se uma faixa da música não tocar.
+      const falha = r.find((x, i) => x.status === 'rejected' && !(ativos[i].retorno && x.reason?.name === 'AbortError'));
+      if (falha) throw falha.reason;
+    } catch (e) {
+      if (vez !== this._vez) return; // pausado enquanto começava: não é erro
+      this.tocando = false;
+      this._avisar();
+      throw e;
+    }
+    if (vez !== this._vez) return;
     requestAnimationFrame(this._loopVisual);
     this._avisar();
   }
 
   pausar() {
+    this._vez++;
     for (const { el } of this.canais.values()) el.pause();
     this.tocando = false;
     this.cancelarContagem?.();
