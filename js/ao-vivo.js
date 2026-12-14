@@ -10,7 +10,7 @@ import { avisar, icone, escapar, baixarArquivo, nomeArquivo } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const TAXA = 44100;
-const VERSAO_ANALISE = 2; // 2: voz que é só vazamento não conta (músicas instrumentais)
+const VERSAO_ANALISE = 3; // 2: voz que é só vazamento não conta; 3: sem parte curta/Final repetido
 const PADRAO = { semitons: 0, som: 'classico', acento: true, subdivisao: false, voz: 'masculina', contagem: false,
   vs: { separadas: true, click: true, guia: true, lr: true, contagem: true, pular: true } };
 

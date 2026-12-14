@@ -60,5 +60,14 @@ for (const caso of [{ bpm: 124, anacruse: 0.37 }, { bpm: 72, anacruse: 0.9 }, { 
   conferir(nomes[0] === 'intro' && (nomes.length < 2 || nomes.at(-1) === 'final'), 'começa com Intro e termina com Final');
   conferir(nomes.filter((x) => x === 'final').length <= 1, 'só um Final');
 }
+// Limpeza das partes (caso real "Come Around": Final em 2:52 e de novo em 3:02, só o silêncio do fim)
+{
+  const { arrumarPartes } = await import('../js/analise-core.js');
+  const P = (inicio, nome) => ({ inicio, nome, numero: null, pular: false });
+  const r1 = arrumarPartes([P(0, 'intro'), P(20.7, 'verso'), P(150.5, 'refrao'), P(172.1, 'final'), P(182, 'final')], 185, 1.97);
+  conferir(r1.filter((p) => p.nome === 'final').length === 1 && r1.at(-1).inicio === 172.1, 'Final repetido no fim vira um só');
+  const r2 = arrumarPartes([P(0, 'intro'), P(10, 'verso'), P(40, 'refrao'), P(55, 'refrao'), P(70, 'verso'), P(71.5, 'ponte'), P(90, 'final')], 100, 2);
+  conferir(r2.length === 6 && !r2.some((p) => p.inicio === 70) && r2.some((p) => p.inicio === 71.5), 'parte com menos de 2 compassos junta com a anterior; refrão repetido continua');
+}
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);

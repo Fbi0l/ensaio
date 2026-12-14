@@ -453,7 +453,25 @@ export function detectarPartes({ croma, energias, inicios, duracao, compasso }) 
   // Partes que não são a primeira na lista começam com intro quando faltar.
   if (partes[0].nome !== 'intro' && partes.length > 1 && !segs[0].voz) partes[0].nome = 'intro';
   partes[0].inicio = 0;
-  return numerarPartes(partes);
+  const durCompasso = nb > 2 ? (inicios[nb - 1] - inicios[1]) / (nb - 2) : 2;
+  return numerarPartes(arrumarPartes(partes, duracao, durCompasso));
+}
+
+/**
+ * Limpeza final: parte com menos de 2 compassos (ex.: o silêncio do fim) junta com a
+ * anterior, e partes sem voz vizinhas de mesmo nome (Final + Final) viram uma só.
+ * Refrão repetido em seguida continua separado: a guia avisa cada repetição.
+ */
+export function arrumarPartes(partes, duracao, durCompasso) {
+  const SEM_VOZ = ['intro', 'final', 'instrumental', 'interludio'];
+  const out = [];
+  partes.forEach((p, i) => {
+    const fim = partes[i + 1]?.inicio ?? duracao;
+    const ant = out[out.length - 1];
+    if (ant && (fim - p.inicio < durCompasso * 2 - 0.05 || (SEM_VOZ.includes(p.nome) && ant.nome === p.nome))) return;
+    out.push(p);
+  });
+  return out;
 }
 
 /** Verso 1, Verso 2… (só quando o nome se repete e não é refrão). */
