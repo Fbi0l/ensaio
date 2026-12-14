@@ -2,6 +2,7 @@
 self.onmessage = async ({ data: { threads, opt, pedacos, versao, url } }) => {
   try {
     const base = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${versao}/dist/`;
+    self.postMessage({ tipo: 'fase', fase: 'baixando o motor' });
     const ort = await import(`${base}ort.all.min.mjs`);
     ort.env.wasm.wasmPaths = base;
     ort.env.wasm.numThreads = threads;
@@ -9,12 +10,15 @@ self.onmessage = async ({ data: { threads, opt, pedacos, versao, url } }) => {
     let resp = await cache.match(url);
     const doCache = !!resp;
     if (!resp) { resp = await fetch(url); await cache.put(url, resp.clone()); }
+    self.postMessage({ tipo: 'fase', fase: 'lendo o modelo' });
     const bytes = new Uint8Array(await resp.arrayBuffer());
+    self.postMessage({ tipo: 'fase', fase: 'abrindo o modelo' });
     let t = performance.now();
     const sessao = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: opt, enableCpuMemArena: false, enableMemPattern: false });
     const criar = (performance.now() - t) / 1000;
     const N = 343980, x = new Float32Array(2 * N);
     for (let i = 0; i < x.length; i++) x[i] = Math.sin(i * 0.01) * 0.3 + (Math.random() - 0.5) * 0.1;
+    self.postMessage({ tipo: 'fase', fase: 'separando' });
     const tempos = [];
     let soma = 0;
     for (let k = 0; k < pedacos; k++) {

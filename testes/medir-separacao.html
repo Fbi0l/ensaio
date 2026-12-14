@@ -28,11 +28,12 @@ function rodar(v) {
     const linha = document.getElementById('tab').insertRow();
     linha.innerHTML = '<td></td><td>…</td><td></td><td></td><td></td>';
     linha.cells[0].textContent = v.nome;
-    const w = new Worker('./medir-separacao.worker.js');
+    const w = new Worker('./medir-separacao.worker.js', { type: 'module' });
     let pico = 0;
     const vigia = setInterval(async () => { try { const m = (await performance.measureUserAgentSpecificMemory()).bytes / 2 ** 20; pico = Math.max(pico, m); linha.cells[4].textContent = `${Math.round(pico)} MB`; } catch {} }, 3000);
     const fim = (r) => { clearInterval(vigia); w.terminate(); resultados.push({ ...v, ...r, picoMB: Math.round(pico) }); document.getElementById('json').textContent = JSON.stringify(resultados); ok(); };
     w.onmessage = ({ data: d }) => {
+      if (d.tipo === 'fase') linha.cells[1].textContent = d.fase;
       if (d.tipo === 'pedaco') linha.cells[2].textContent += (d.k ? ' · ' : '') + d.s.toFixed(1);
       if (d.tipo === 'fim') { linha.cells[1].textContent = d.criar.toFixed(1) + ' s'; const m = d.tempos.slice(1); linha.cells[3].textContent = (m.reduce((a, b) => a + b, 0) / m.length).toFixed(1) + ' s'; fim(d); }
       if (d.tipo === 'erro') { linha.cells[1].textContent = 'erro: ' + d.mensagem; fim({ erro: d.mensagem }); }
