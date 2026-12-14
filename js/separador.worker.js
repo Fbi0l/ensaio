@@ -5,7 +5,6 @@ import { separar, N_AMOSTRAS } from './separacao-core.js';
 let ort = null;
 let sessao = null;
 let motorAtual = null;
-let cancelar = false;
 
 const avisar = (tipo, dados = {}) => self.postMessage({ tipo, ...dados });
 
@@ -108,25 +107,50 @@ async function prepararSessao(cfg) {
   throw ultimoErro || new Error('Nenhum motor disponível.');
 }
 
+// Placa de vídeo que trava (ex.: Windows derruba a GPU por demora: DEVICE_HUNG)
+// deixa o sessao.run() esperando para sempre. Detecta isso e avisa a tela,
+// que reinicia a separação pelo processador.
+const PRAZO_PRIMEIRO = 180_000; // inclui a compilação dos shaders
+const PRAZO_PEDACO = 90_000;
+let gpuCaiu = null;
+self.addEventListener('unhandledrejection', (ev) => {
+  const txt = String(ev.reason?.message || ev.reason || '');
+  if (motorAtual === 'webgpu' && /device (was )?lost|gpu|mapasync|dxgi/i.test(txt)) { ev.preventDefault(); gpuCaiu?.(txt); }
+});
+
+function comVigia(promessa, ms) {
+  let id;
+  const falha = new Promise((_, rejeitar) => {
+    gpuCaiu = (txt) => rejeitar(Object.assign(new Error(`GPU caiu: ${txt}`), { gpu: true }));
+    id = setTimeout(() => rejeitar(Object.assign(new Error('GPU sem resposta'), { gpu: true })), ms);
+  });
+  return Promise.race([promessa, falha]).finally(() => { clearTimeout(id); gpuCaiu = null; });
+}
+
 self.onmessage = async (ev) => {
   const msg = ev.data;
-  if (msg.tipo === 'cancelar') { cancelar = true; return; }
   if (msg.tipo !== 'separar') return;
-  cancelar = false;
   try {
     const motor = await prepararSessao(msg.config);
     avisar('fase', { fase: 'separando', motor });
     const inicio = performance.now();
+    let pedacos = 0;
     const rodar = async (entrada) => {
-      const saida = await sessao.run({ mix: new ort.Tensor('float32', entrada, [1, 2, N_AMOSTRAS]) });
-      return saida.stems.getData ? await saida.stems.getData() : saida.stems.data;
+      const exec = (async () => {
+        const saida = await sessao.run({ mix: new ort.Tensor('float32', entrada, [1, 2, N_AMOSTRAS]) });
+        return saida.stems.getData ? await saida.stems.getData() : saida.stems.data;
+      })();
+      const r = motor === 'webgpu' ? await comVigia(exec, pedacos ? PRAZO_PEDACO : PRAZO_PRIMEIRO) : await exec;
+      pedacos++;
+      return r;
     };
     const faixas = await separar(rodar, msg.esquerdo, msg.direito,
       (feito, total) => avisar('progresso', { feito, total, segundos: (performance.now() - inicio) / 1000 }),
-      () => cancelar);
+      () => false); // cancelar = a tela descarta o worker (separador.js)
     const transferir = faixas.flat().map((c) => c.buffer);
     self.postMessage({ tipo: 'pronto', faixas, motor }, transferir);
   } catch (e) {
+    if (e.gpu) return avisar('gpu-falhou', { mensagem: e.message });
     avisar('erro', { mensagem: e.message === 'cancelado' ? 'cancelado' : (e.message || String(e)) });
   }
 };

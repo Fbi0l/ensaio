@@ -57,6 +57,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - VS: o arquivo L/R leva a mixagem atual do Mixer (mudo/solo/volume) na direita. Monta tudo em memória: músicas longas no celular podem faltar memória.
 - Gravação: microfone sem cancelamento de eco/ruído (estraga instrumento); orientar uso de fone.
 - WebGPU só com placa de verdade: `webgpuDeVerdade()` no worker recusa adaptador simulado (SwiftShader/llvmpipe), que é mais lento que o WASM.
+- GPU que trava (Windows DXGI_ERROR_DEVICE_HUNG, visto em 14/12/2026) deixa o `sessao.run()` pendurado: o worker tem vigia (180 s no 1º pedaço, 90 s nos outros, e "device lost") e avisa `gpu-falhou`; a tela descarta o worker, grava `ensaio-sem-webgpu` no localStorage e recomeça no WASM. Cancelar também descarta o worker (funciona mesmo travado).
 - Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
 - Testes no navegador daqui: usar `reduced_motion='reduce'` (o fundo animado com blur trava a CPU sem GPU) e servir o modelo pelo servidor local (o `route.fulfill` de 136 MB é lentíssimo).
 
