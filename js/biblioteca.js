@@ -36,14 +36,30 @@ function mostrarProgresso(titulo, pct, detalhe) {
   if (detalhe != null) $('proc-detalhe').textContent = detalhe;
 }
 
-async function processar(arquivo) {
+// ---------- Durante a separação: tela acesa, progresso no título, aviso ao fechar ----------
+const tituloOriginal = document.title;
+let travaTela = null;
+async function manterTelaAcesa() {
+  try { if (ocupado && document.visibilityState === 'visible') travaTela = await navigator.wakeLock?.request('screen'); } catch { /* sem suporte: segue */ }
+}
+document.addEventListener('visibilitychange', manterTelaAcesa);
+window.addEventListener('beforeunload', (e) => { if (ocupado) { e.preventDefault(); e.returnValue = ''; } });
+
+/**
+ * @param arquivo File de áudio
+ * @param retomar trabalho salvo (IndexedDB) de uma separação interrompida
+ */
+async function processar(arquivo, retomar = null) {
   if (ocupado) return avisar('Espere a música atual terminar.', 'erro');
   if (!arquivo.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i.test(arquivo.name)) {
     return avisar('Escolha um arquivo de áudio (MP3, WAV, M4A, OGG ou FLAC).', 'erro');
   }
   ocupado = true;
   envio.setAttribute('aria-busy', 'true');
-  const titulo = arquivo.name.replace(/\.[^.]+$/, '');
+  $('pendente')?.remove();
+  manterTelaAcesa();
+  const titulo = retomar?.titulo || arquivo.name.replace(/\.[^.]+$/, '');
+  let trabalho = retomar;
   try {
     mostrarProgresso('Lendo o arquivo…', 2, arquivo.name);
     const audio = await decodificarArquivo(arquivo);
@@ -52,6 +68,11 @@ async function processar(arquivo) {
     if (motivo) throw new Error(motivo);
 
     const blocos = contarBlocos(audio.esquerdo.length);
+    if (!trabalho) {
+      // Guarda o arquivo original: se a aba fechar ou dormir, dá para continuar depois.
+      trabalho = { id: db.novoId(), titulo, nomeArquivo: arquivo.name, tipo: arquivo.type, arquivo, duracao: audio.duracao, total: blocos, feitos: 0, criadoEm: Date.now() };
+      try { await db.salvarTrabalho(trabalho); } catch { trabalho = null; /* sem espaço: separa sem poder continuar */ }
+    }
     const { faixas, motor } = await separarAudio(audio, (m) => {
       if (m.tipo === 'download') {
         if (m.doCache) mostrarProgresso('Modelo de IA pronto', 8, 'Carregado da memória do navegador.');
@@ -66,10 +87,15 @@ async function processar(arquivo) {
         mostrarProgresso('Iniciando o motor…', 10, m.motor === 'webgpu' ? 'Usando a placa de vídeo (rápido).' : 'Usando o processador (mais lento).');
       } else if (m.tipo === 'fase' && m.fase === 'separando') {
         mostrarProgresso('Separando as faixas…', 11, `0 de ${blocos} partes`);
+      } else if (m.tipo === 'retomando') {
+        mostrarProgresso('Continuando de onde parou…', 11 + (m.feitos / m.total) * 86, `${m.feitos} de ${m.total} partes já estavam prontas`);
       } else if (m.tipo === 'progresso') {
-        const resta = (m.segundos / m.feito) * (m.total - m.feito);
+        const novos = m.feito - (m.antes || 0);
+        const resta = (m.segundos / Math.max(1, novos)) * (m.total - m.feito);
+        const pct = Math.round((m.feito / m.total) * 100);
+        document.title = `${pct}% · Separando — Ensaio`;
         mostrarProgresso('Separando as faixas…', 11 + (m.feito / m.total) * 86,
-          `${m.feito} de ${m.total} partes · falta cerca de ${formatarTempo(resta)}`);
+          `${m.feito} de ${m.total} partes · falta cerca de ${formatarTempo(resta)} · pode trocar de aba: se parar, continua de onde estava`);
       } else if (m.tipo === 'aviso') {
         $('proc-detalhe').textContent = m.mensagem;
       }
@@ -78,20 +104,60 @@ async function processar(arquivo) {
     mostrarProgresso('Salvando…', 99, '');
     const projeto = { id: db.novoId(), titulo, duracao: audio.duracao, criadoEm: Date.now(), motor, faixas };
     await db.salvarProjeto(projeto);
+    if (trabalho) await db.apagarTrabalho(trabalho.id).catch(() => {});
     avisar('Pronto! Abrindo o estúdio…', 'ok');
     location.href = `estudio.html?id=${projeto.id}`;
   } catch (e) {
     $('processando').hidden = true;
-    if (e.message === 'cancelado') avisar('Separação cancelada.');
-    else avisar(e.message || 'Não foi possível separar a música.', 'erro');
+    if (e.message === 'cancelado') {
+      if (trabalho) await db.apagarTrabalho(trabalho.id).catch(() => {});
+      avisar('Separação cancelada.');
+    } else {
+      avisar(`${e.message || 'Não foi possível separar a música.'}${trabalho?.feitos || trabalho ? ' O que já foi feito ficou guardado.' : ''}`, 'erro');
+    }
   } finally {
     ocupado = false;
     envio.removeAttribute('aria-busy');
+    document.title = tituloOriginal;
+    travaTela?.release?.().catch(() => {});
+    travaTela = null;
+    listar();
   }
+}
+
+// ---------- Separação interrompida: continuar ou descartar ----------
+async function mostrarPendente() {
+  $('pendente')?.remove();
+  if (ocupado) return;
+  const trabalhos = await db.listarTrabalhos().catch(() => []);
+  const t = trabalhos.sort((a, b) => (b.atualizadoEm || b.criadoEm) - (a.atualizadoEm || a.criadoEm))[0];
+  if (!t) return;
+  const pct = t.total ? Math.round(((t.feitos || 0) / t.total) * 100) : 0;
+  const el = document.createElement('div');
+  el.id = 'pendente';
+  el.className = 'pendente vidro vidro-forte';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `
+    <div><strong>Separação pausada:</strong> ${escapar(t.titulo)} <span class="suave">· ${pct}% pronto</span></div>
+    <div class="linha">
+      <button class="botao principal" data-continuar>Continuar</button>
+      <button class="botao" data-descartar>Descartar</button>
+    </div>`;
+  $('lista').before(el);
+  el.querySelector('[data-continuar]').addEventListener('click', () => {
+    processar(new File([t.arquivo], t.nomeArquivo, { type: t.tipo || t.arquivo.type }), t);
+  });
+  el.querySelector('[data-descartar]').addEventListener('click', async () => {
+    await db.apagarTrabalho(t.id);
+    el.remove();
+    avisar('Separação descartada.');
+  });
+  // Se outras pausadas sobrarem (raro), ficam para depois desta.
 }
 
 // ---------- Lista ----------
 async function listar() {
+  mostrarPendente();
   const projetos = await db.listarProjetos();
   const lista = $('lista');
   if (!projetos.length) {

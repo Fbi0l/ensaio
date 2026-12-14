@@ -43,7 +43,8 @@ export function podeSeparar(segundos, { memoriaGB, celular, estimativa } = {}) {
   }
   if (estimativa?.quota) {
     const livreMB = (estimativa.quota - (estimativa.usage || 0)) / 2 ** 20;
-    const precisa = espacoNecessarioMB(segundos) * 1.15;
+    // Durante a separação os pedaços ficam guardados até as faixas finais serem salvas (≈2x).
+    const precisa = espacoNecessarioMB(segundos) * 2.1;
     if (livreMB < precisa) return `Falta espaço no aparelho: esta música precisa de uns ${Math.ceil(precisa)} MB e há ${Math.floor(livreMB)} MB livres para o app. Apague músicas antigas e tente de novo.`;
   }
   return null;

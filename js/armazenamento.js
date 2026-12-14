@@ -2,7 +2,7 @@
 // do usuário. Nada de áudio vai para servidor (privacidade e custo zero).
 
 const NOME = 'ensaio';
-const VERSAO = 1;
+const VERSAO = 2; // 2: separação que continua de onde parou (trabalhos + pedacos)
 let conexao = null;
 
 function abrir() {
@@ -16,9 +16,19 @@ function abrir() {
         const g = db.createObjectStore('gravacoes', { keyPath: 'id' });
         g.createIndex('projetoId', 'projetoId');
       }
+      // Separação em andamento: o arquivo original e cada pedaço pronto (Blobs por faixa),
+      // para continuar depois se a aba for fechada ou o navegador a puser para dormir.
+      if (!db.objectStoreNames.contains('trabalhos')) db.createObjectStore('trabalhos', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('pedacos')) db.createObjectStore('pedacos', { keyPath: ['trabalho', 'bloco'] });
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Outra aba abriu uma versão nova do banco: esta fecha a conexão para não travar a atualização.
+      db.onversionchange = () => { db.close(); conexao = null; };
+      resolve(db);
+    };
+    req.onerror = () => { conexao = null; reject(req.error); };
+    req.onblocked = () => { conexao = null; reject(new Error('Feche as outras abas do Ensaio e recarregue esta página (o app foi atualizado).')); };
   });
   return conexao;
 }
@@ -37,6 +47,40 @@ async function operar(loja, modo, acao) {
 export const novoId = () => crypto.randomUUID();
 
 export const salvarProjeto = (p) => operar('projetos', 'readwrite', (s) => s.put(p));
+
+// ---------- Separação em andamento ----------
+export const salvarTrabalho = (t) => operar('trabalhos', 'readwrite', (s) => s.put(t));
+export const lerTrabalho = (id) => operar('trabalhos', 'readonly', (s) => s.get(id));
+export const listarTrabalhos = () => operar('trabalhos', 'readonly', (s) => s.getAll());
+const faixaDoTrabalho = (id) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
+
+/** Guarda um pedaço pronto e marca quantos já estão feitos, na mesma transação. */
+export async function salvarPedaco(trabalho, bloco, faixas) {
+  const db = await abrir();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['pedacos', 'trabalhos'], 'readwrite');
+    tx.objectStore('pedacos').put({ trabalho, bloco, faixas });
+    const lojaT = tx.objectStore('trabalhos');
+    const req = lojaT.get(trabalho);
+    req.onsuccess = () => { if (req.result) lojaT.put({ ...req.result, feitos: bloco + 1, atualizadoEm: Date.now() }); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Sem espaço para salvar.'));
+  });
+}
+
+export const lerPedacos = (trabalho) => operar('pedacos', 'readonly', (s) => s.getAll(faixaDoTrabalho(trabalho)));
+
+export async function apagarTrabalho(id) {
+  const db = await abrir();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['pedacos', 'trabalhos'], 'readwrite');
+    tx.objectStore('pedacos').delete(faixaDoTrabalho(id));
+    tx.objectStore('trabalhos').delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
 export const lerProjeto = (id) => operar('projetos', 'readonly', (s) => s.get(id));
 export const listarProjetos = async () =>
   ((await operar('projetos', 'readonly', (s) => s.getAll())) || []).sort((a, b) => b.criadoEm - a.criadoEm);

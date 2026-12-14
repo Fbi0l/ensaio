@@ -27,38 +27,39 @@ export function contarBlocos(total) {
  *   recebe [1,2,N] achatado e devolve [1,6,2,N] achatado
  * @param {Float32Array} esquerdo canal esquerdo a 44,1 kHz
  * @param {Float32Array} direito canal direito a 44,1 kHz
- * @param {(feito:number, total:number) => void} [aoProgredir]
- * @returns {Promise<Int16Array[]>} uma por faixa (na ordem de FAIXAS): PCM 16 bits estéreo intercalado
+ * @param op.aoFechar (bloco, inicio, partes) => Promise|void — trecho pronto: uma Int16Array
+ *   estéreo intercalada por faixa (ordem de FAIXAS), começando na amostra `inicio`
+ * @param op.deBloco continua de um bloco (os anteriores já foram entregues antes)
+ * @param op.aoProgredir (feito, total) => void
  *
- * Economia de memória: em vez de somar a música inteira em Float32 (12 canais),
- * guarda só uma janela que vai "rolando"; o trecho que nenhum bloco futuro toca
- * já sai pronto em 16 bits. Pico ≈ entrada + saída 16 bits (metade do Float32).
+ * Memória: guarda só uma janela que vai "rolando"; cada trecho que nenhum bloco
+ * futuro toca sai pronto em 16 bits pelo aoFechar (e pode ir para o disco).
+ * Para continuar do bloco k, o bloco k−1 é refeito só para remontar a sobreposição.
  */
-export async function separar(rodarModelo, esquerdo, direito, aoProgredir, deveParar) {
+export async function separar(rodarModelo, esquerdo, direito, { aoFechar, deBloco = 0, aoProgredir } = {}) {
   const total = esquerdo.length;
   const janela = criarJanela(N_AMOSTRAS, SOBREPOSICAO);
-  const saida = FAIXAS.map(() => new Int16Array(2 * total));
   const acc = FAIXAS.map(() => [new Float32Array(N_AMOSTRAS), new Float32Array(N_AMOSTRAS)]);
   const peso = new Float32Array(N_AMOSTRAS);
   const entrada = new Float32Array(2 * N_AMOSTRAS);
   const blocos = contarBlocos(total);
 
-  // Grava em 16 bits as `qtd` primeiras amostras da janela (posição `inicio` na música).
-  const fechar = (inicio, qtd) => {
-    for (let f = 0; f < FAIXAS.length; f++) {
-      const out = saida[f];
+  const fechar = async (b, inicio, qtd) => {
+    const partes = FAIXAS.map((_, f) => {
+      const out = new Int16Array(2 * qtd);
       for (let c = 0; c < 2; c++) {
         const a = acc[f][c];
-        for (let i = 0, j = 2 * inicio + c; i < qtd; i++, j += 2) {
+        for (let i = 0, j = c; i < qtd; i++, j += 2) {
           const v = a[i] / Math.max(peso[i], 1e-8);
           out[j] = (v > 1 ? 1 : v < -1 ? -1 : v) * 0x7fff;
         }
       }
-    }
+      return out;
+    });
+    await aoFechar(b, inicio, partes);
   };
 
-  for (let b = 0; b < blocos; b++) {
-    if (deveParar && deveParar()) throw new Error('cancelado');
+  for (let b = Math.max(0, deBloco - 1); b < blocos; b++) {
     const inicio = b * PASSO;
     const tam = Math.min(N_AMOSTRAS, total - inicio);
     if (tam <= 0) break;
@@ -77,17 +78,16 @@ export async function separar(rodarModelo, esquerdo, direito, aoProgredir, deveP
       }
     }
     const ultimo = b === blocos - 1 || inicio + PASSO >= total;
+    const novo = b >= deBloco; // o bloco refeito só remonta a sobreposição
     if (ultimo) {
-      fechar(inicio, tam);
+      if (novo) await fechar(b, inicio, tam);
     } else {
-      // O começo da janela já está completo: grava e desliza a janela.
-      fechar(inicio, PASSO);
+      if (novo) await fechar(b, inicio, PASSO);
       for (const par of acc) for (const a of par) { a.copyWithin(0, PASSO); a.fill(0, N_AMOSTRAS - PASSO); }
       peso.copyWithin(0, PASSO);
       peso.fill(0, N_AMOSTRAS - PASSO);
     }
-    if (aoProgredir) aoProgredir(b + 1, blocos);
+    if (novo && aoProgredir) aoProgredir(b + 1, blocos);
     if (ultimo) break;
   }
-  return saida;
 }

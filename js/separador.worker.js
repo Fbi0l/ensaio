@@ -1,7 +1,8 @@
 // Web Worker da separação: carrega o onnxruntime-web, baixa o modelo
 // (uma vez só, guardado no Cache Storage) e processa o áudio sem travar a tela.
-import { separar, N_AMOSTRAS, TAXA } from './separacao-core.js';
-import { wavCabecalho, resumoInt16 } from './dsp.js';
+import { separar, N_AMOSTRAS, TAXA, FAIXAS, PASSO, contarBlocos } from './separacao-core.js';
+import { wavCabecalho, criarResumo } from './dsp.js';
+import { lerTrabalho, salvarPedaco, lerPedacos } from './armazenamento.js';
 
 let ort = null;
 let sessao = null;
@@ -128,15 +129,24 @@ function comVigia(promessa, ms) {
   return Promise.race([promessa, falha]).finally(() => { clearTimeout(id); gpuCaiu = null; });
 }
 
+/** Modelo falso e determinístico (testes): cada faixa = tanh(mistura·k)/6, com uma pequena espera. */
+async function modeloDeTeste(x) {
+  await new Promise((r) => setTimeout(r, 40));
+  const o = new Float32Array(12 * N_AMOSTRAS);
+  for (let f = 0; f < 6; f++) for (let c = 0; c < 2; c++) for (let i = 0; i < N_AMOSTRAS; i++) o[(f * 2 + c) * N_AMOSTRAS + i] = Math.tanh(x[c * N_AMOSTRAS + i] * (f + 1)) / 6;
+  return o;
+}
+
 self.onmessage = async (ev) => {
   const msg = ev.data;
   if (msg.tipo !== 'separar') return;
   try {
-    const motor = await prepararSessao(msg.config);
+    // modeloDeTeste: só para os testes automáticos (sem baixar 136 MB); a tela nunca liga.
+    const motor = msg.config.modeloDeTeste ? 'teste' : await prepararSessao(msg.config);
     avisar('fase', { fase: 'separando', motor });
     const inicio = performance.now();
     let pedacos = 0;
-    const rodar = async (entrada) => {
+    const rodar = msg.config.modeloDeTeste ? modeloDeTeste : async (entrada) => {
       const exec = (async () => {
         const saida = await sessao.run({ mix: new ort.Tensor('float32', entrada, [1, 2, N_AMOSTRAS]) });
         return saida.stems.getData ? await saida.stems.getData() : saida.stems.data;
@@ -145,14 +155,44 @@ self.onmessage = async (ev) => {
       pedacos++;
       return r;
     };
-    const faixas = await separar(rodar, msg.esquerdo, msg.direito,
-      (feito, total) => avisar('progresso', { feito, total, segundos: (performance.now() - inicio) / 1000 }),
-      () => false); // cancelar = a tela descarta o worker (separador.js)
-    // Cada faixa já sai como arquivo WAV (Blob): a tela não precisa montar nada
-    // e o navegador pode guardar o Blob fora da memória da aba.
-    const prontas = faixas.map((pcm) => ({
-      wav: new Blob([wavCabecalho(pcm.length / 2, 2, TAXA), pcm], { type: 'audio/wav' }),
-      ...resumoInt16(pcm),
+    // Cada trecho pronto vira Blob por faixa e vai para o IndexedDB (se houver um
+    // trabalho): assim a separação continua de onde parou e a música separada não
+    // precisa ficar inteira na memória. Sem trabalho, os Blobs ficam numa lista.
+    const n = msg.esquerdo.length;
+    const total = contarBlocos(n);
+    const trabalho = msg.config.trabalho || null;
+    const resumo = criarResumo(n, FAIXAS.length);
+    const naMemoria = [];
+    let feitos = 0;
+    if (trabalho) {
+      try {
+        feitos = (await lerTrabalho(trabalho))?.feitos || 0;
+        // Pedaços já prontos entram no resumo (nível e onda).
+        for (const p of await lerPedacos(trabalho)) {
+          for (let f = 0; f < FAIXAS.length; f++) resumo.adicionar(f, p.bloco * PASSO, new Int16Array(await p.faixas[f].arrayBuffer()));
+        }
+      } catch { feitos = 0; }
+    }
+    if (feitos) avisar('retomando', { feitos, total });
+    const aoFechar = async (bloco, inicio, partes) => {
+      partes.forEach((pcm, f) => resumo.adicionar(f, inicio, pcm));
+      const blobs = partes.map((pcm) => new Blob([pcm]));
+      if (trabalho) await salvarPedaco(trabalho, bloco, blobs);
+      else naMemoria[bloco] = { bloco, faixas: blobs };
+    };
+    if (feitos < total) {
+      await separar(rodar, msg.esquerdo, msg.direito, {
+        aoFechar,
+        deBloco: feitos,
+        aoProgredir: (feito, tot) => avisar('progresso', { feito, total: tot, antes: feitos, segundos: (performance.now() - inicio) / 1000 }),
+      });
+    }
+    const prontos = trabalho ? (await lerPedacos(trabalho)).sort((x, y) => x.bloco - y.bloco) : naMemoria.filter(Boolean);
+    if (prontos.length < total) throw new Error('Faltaram pedaços da separação. Tente de novo.');
+    // WAV final montado dos Blobs guardados, sem copiar o áudio.
+    const prontas = FAIXAS.map((_, f) => ({
+      wav: new Blob([wavCabecalho(n, 2, TAXA), ...prontos.map((p) => p.faixas[f])], { type: 'audio/wav' }),
+      ...resumo.resultado(f),
     }));
     self.postMessage({ tipo: 'pronto', faixas: prontas, motor });
   } catch (e) {

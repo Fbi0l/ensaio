@@ -52,13 +52,16 @@ async function medir(etapa, minutos) {
   const t0 = performance.now();
   if (etapa === 'separacao') {
     const { separar, N_AMOSTRAS } = await import('../js/separacao-core.js');
-    const { wavCabecalho, resumoInt16 } = await import('../js/dsp.js');
+    const { wavCabecalho, criarResumo } = await import('../js/dsp.js');
     // Como no app: áudio decodificado na tela + cópia enviada ao worker
     const l = new Float32Array(n), r = new Float32Array(n);
     const lw = new Float32Array(l), rw = new Float32Array(r);
     const falso = new Float32Array(6 * 2 * N_AMOSTRAS);
-    const res = await separar(async () => falso, lw, rw);
-    const prontas = res.map((pcm) => ({ wav: new Blob([wavCabecalho(pcm.length / 2, 2, TAXA), pcm]), ...resumoInt16(pcm) }));
+    // Como o worker: cada trecho vira Blob (no navegador vai para o IndexedDB/disco)
+    const resumo = criarResumo(n, 6);
+    const pedacos = [];
+    await separar(async () => falso, lw, rw, { aoFechar: (b, inicio, partes) => { partes.forEach((p, f) => resumo.adicionar(f, inicio, p)); pedacos[b] = partes.map((p) => new Blob([p])); } });
+    const prontas = [0, 1, 2, 3, 4, 5].map((f) => ({ wav: new Blob([wavCabecalho(n, 2, TAXA), ...pedacos.map((p) => p[f])]), ...resumo.resultado(f) }));
     if (!prontas.length) throw new Error();
   } else if (etapa === 'analise') {
     const { monoReduzido } = await import('../js/dsp.js');

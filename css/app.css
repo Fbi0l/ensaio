@@ -181,3 +181,6 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
   .transporte:has(.trilhas:not([hidden])) .partes,
   .transporte:has(.trilhas:not([hidden])) .onda { margin-left: calc(74px + 6px); }
 }
+
+/* Separação pausada (continua de onde parou) */
+.pendente { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; margin-bottom: 16px; border-left: 4px solid var(--cor-destaque); }

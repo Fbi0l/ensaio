@@ -149,3 +149,36 @@ export function resumoInt16(pcm, canais = 2, colunas = 600) {
   }
   return { nivel: Math.sqrt(s / Math.max(1, k)), picos };
 }
+
+/**
+ * Nível e forma de onda montados aos poucos (um trecho de cada vez), para não
+ * precisar da faixa inteira na memória. Mesmo resultado de resumoInt16.
+ */
+export function criarResumo(n, faixas = 6, canais = 2) {
+  const BALDE = 1024;
+  const env = Array.from({ length: faixas }, () => new Float32Array(Math.ceil(n / BALDE)));
+  const soma = new Float64Array(faixas), conta = new Float64Array(faixas);
+  return {
+    adicionar(f, inicio, pcm) {
+      const qtd = pcm.length / canais;
+      const e = env[f];
+      for (let i = 0; i < qtd; i++) {
+        const pos = inicio + i;
+        const v = Math.abs(pcm[i * canais]) / 32768;
+        const k = Math.floor(pos / BALDE);
+        if (v > e[k]) e[k] = v;
+        if (pos % 64 === 0) { for (let c = 0; c < canais; c++) { const x = pcm[i * canais + c] / 32768; soma[f] += x * x; } conta[f] += canais; }
+      }
+    },
+    resultado(f, colunas = 600) {
+      const e = env[f];
+      const picos = new Float32Array(colunas);
+      for (let col = 0; col < colunas; col++) {
+        let m = 0;
+        for (let k = Math.floor((col * e.length) / colunas); k < Math.max(Math.floor((col * e.length) / colunas) + 1, Math.floor(((col + 1) * e.length) / colunas)); k++) if (e[k] > m) m = e[k];
+        picos[col] = m;
+      }
+      return { nivel: Math.sqrt(soma[f] / Math.max(1, conta[f])), picos };
+    },
+  };
+}

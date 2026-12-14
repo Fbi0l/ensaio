@@ -35,7 +35,7 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 /js/trilhas.js        faixas visíveis separadamente (uma linha com onda por instrumento, M/S, clicar para ir)
 /audio/guia/          palavras da guia (Piper, vozes CC0; ver CREDITOS.txt)
 /js/gravador.js       câmera/microfone + MediaRecorder (MP4 se suportado, senão WebM)
-/js/armazenamento.js  IndexedDB: `projetos` e `gravacoes`
+/js/armazenamento.js  IndexedDB (versão 2): `projetos`, `gravacoes`, e a separação em andamento: `trabalhos` (arquivo original, feitos/total) e `pedacos` ([trabalho, bloco] → Blobs por faixa)
 /js/ui.js, onda.js, audio-util.js  componentes e utilidades compartilhadas
 /supabase/migrations/ SQL de contas/plano guardado para o futuro (NÃO usado hoje)
 
@@ -48,7 +48,8 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 ## Comandos
 - Rodar localmente com os cabeçalhos certos: `python3 testes/servidor.py .` e abrir http://127.0.0.1:8765
 - Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
-- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright) e `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular)
+- Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright), `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular) e `python3 testes/teste-continuar.py` (separação interrompida continua idêntica; usa o `modeloDeTeste` do worker)
+- Antes de publicar: `node testes/teste-modulos.mjs` (carrega todos os módulos: pega nome repetido e import errado, que o `node --check` não pega)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
 - Carga (memória/tempo com músicas longas): `node testes/teste-carga.mjs [minutos…]`; limites: `node testes/teste-limites.mjs`
 - Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min). **Pode publicar direto, sem perguntar**, depois de testar (decisão do Fabio, 14/12/2026).
@@ -67,6 +68,8 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - GPU que trava (Windows DXGI_ERROR_DEVICE_HUNG, visto em 14/12/2026) deixa o `sessao.run()` pendurado: o worker tem vigia (180 s no 1º pedaço, 90 s nos outros, e "device lost") e avisa `gpu-falhou`; a tela descarta o worker, grava `ensaio-sem-webgpu` no localStorage e recomeça no WASM. Cancelar também descarta o worker (funciona mesmo travado).
 - Service worker: rede primeiro (cópia guardada se cair), motor ONNX guardado para sempre (URL com versão). Acrescenta COOP/COEP (credentialless) às respostas do próprio site: libera threads no WASM sem precisar do Cloudflare (issue #7). A página recarrega 1 vez para ficar isolada. Arquivo novo em js/, css/, app/ ou audio/guia/ → incluir em ARQUIVOS do sw.js (teste-pwa.mjs avisa).
 - Memória (teste-carga, 14/12/2026): separação ~135 MB por minuto de música, faixas WAV ~61 MB/min de espaço. Por isso: separação em janela rolando que já grava 16 bits; worker devolve Blobs WAV; tom e VS trabalham em Int16 e um canal por vez; limites.js recusa música longa demais para o aparelho (PC 8 GB: 15 min; celular 4 GB/iPhone: 6 min) e falta de espaço. Não voltar a guardar a música inteira em Float32.
+- Separação que continua de onde parou (14/12/2026: o Chrome pôs a aba para dormir no meio de uma música e perdeu tudo): cada trecho pronto vai para `pedacos` no IndexedDB; ao voltar, "Minhas músicas" mostra "Separação pausada · Continuar/Descartar". Para continuar do bloco k, o k−1 é refeito só para remontar a sobreposição (resultado idêntico). O WAV final é montado dos Blobs guardados (sem copiar). Durante a separação: Wake Lock (tela acesa), % no título da aba, aviso ao fechar. Espaço: ~2x durante a separação (limites.js).
+- `modeloDeTeste` (config do worker) existe só para testes; a tela nunca liga.
 - Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
 - Testes no navegador daqui: usar `reduced_motion='reduce'` (o fundo animado com blur trava a CPU sem GPU) e servir o modelo pelo servidor local (o `route.fulfill` de 136 MB é lentíssimo).
 
