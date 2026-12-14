@@ -184,3 +184,14 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 
 /* Separação pausada (continua de onde parou) */
 .pendente { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; margin-bottom: 16px; border-left: 4px solid var(--cor-destaque); }
+
+/* Rodapé com Termos e Privacidade, e páginas de texto (termos.html, privacidade.html) */
+.rodape { width: min(1180px, calc(100% - 24px)); margin: 8px auto 30px; font-size: .85rem; text-align: center; }
+.rodape a, .documento a { color: var(--cor-neon); }
+.documento { max-width: 780px; margin: 24px auto; padding: clamp(20px, 4vw, 44px); line-height: 1.65; }
+.documento h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); margin: 0 0 4px; }
+.documento h2 { font-size: 1.15rem; margin: 1.8em 0 .4em; }
+.documento ul { padding-left: 1.25em; display: grid; gap: 6px; }
+.documento .resumo { border-left: 4px solid var(--cor-destaque); background: rgb(255 159 28 / .07); border-radius: 12px; padding: 4px 18px 10px; margin-top: 18px; }
+.documento .resumo h2 { margin-top: .8em; }
+.rodape-doc { margin-top: 2em; }

@@ -16,7 +16,7 @@ const PALAVRAS = ['intro', 'verso', 'pre-refrao', 'refrao', 'ponte', 'solo', 'in
 
 // Tudo que o app precisa para abrir sem internet (conferido por testes/teste-pwa.mjs).
 const ARQUIVOS = [
-  './', 'index.html', 'manifest.webmanifest',
+  './', 'index.html', 'termos.html', 'privacidade.html', 'manifest.webmanifest',
   'app/', 'app/index.html', 'app/estudio.html',
   'css/vidro.css', 'css/app.css',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-maskable-192.png', 'icones/icone-maskable-512.png', 'icones/apple-touch-icon.png', 'icones/favicon-32.png',

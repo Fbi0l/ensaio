@@ -12,7 +12,8 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 - No ar em https://fbi0l.github.io/ensaio/ (GitHub Pages, ramo `main`, pasta raiz). Cloudflare Pages seria mais rápido (lê `_headers`: COOP/COEP liberam várias threads no WASM) — issue #7.
 
 ## Estrutura de pastas
-/                     index.html (landing), manifest.webmanifest, sw.js (service worker), _headers, robots.txt
+/                     index.html (landing), termos.html, privacidade.html, manifest.webmanifest, sw.js (service worker), _headers, robots.txt
+/docs/auditoria-legal.md  checklist de 38 itens (LGPD, CDC, acessibilidade, segurança) com status e evidência
 /icones/, /imagens/   ícones do app instalável (PNG, maskable, apple-touch) e telas do manifesto
 /app/                 telas internas: index.html (Minhas músicas) e estudio.html
 /css/vidro.css        tema (variáveis) e componentes de vidro
@@ -52,6 +53,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright), `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular), `python3 testes/teste-continuar.py` (separação interrompida continua idêntica), `python3 testes/teste-opus.py` (compactar: tamanho, sincronia, qualidade) e `python3 testes/teste-fluxo-separar.py` (fluxo inteiro pela tela: escolher → recarregar no meio → Continuar → estúdio com faixas Opus). Os dois últimos usam o modelo de teste do worker (localStorage `ensaio-modelo-teste`=1 liga na tela; só testes)
 - Antes de publicar: `node testes/teste-modulos.mjs` (carrega todos os módulos: pega nome repetido e import errado, que o `node --check` não pega)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
+- Privacidade e acessibilidade: `python3 testes/teste-acessibilidade.py` (nenhum terceiro nem cookie ao abrir; axe WCAG 2.2 AA nas páginas públicas e no app)
 - Carga (memória/tempo com músicas longas): `node testes/teste-carga.mjs [minutos…]`; limites: `node testes/teste-limites.mjs`
 - Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min). **Pode publicar direto, sem perguntar**, depois de testar (decisão do Fabio, 14/12/2026).
 
@@ -75,6 +77,10 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Contagem: 0, 1 ou 2 compassos (padrão 1) no tocar e na VS; 2 compassos = "um… dois…" + contagem completa. Ajuste antigo sim/não vira 1.
 - Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
 - Testes no navegador daqui: usar `reduced_motion='reduce'` (o fundo animado com blur trava a CPU sem GPU) e servir o modelo pelo servidor local (o `route.fulfill` de 136 MB é lentíssimo).
+
+## Textos legais
+- Responsável: Fábio, pessoa física, Belém/PA (sem CNPJ: o app é grátis). Contato hoje: GitHub Issues (público) — **falta um e-mail privado** (LGPD: canal com o titular). Ao ter o e-mail, trocar nas duas páginas (seção Contato) e em docs/auditoria-legal.md item 23.
+- Qualquer mudança no que o app guarda ou envia (novo serviço externo, conta, analytics, plano pago) exige atualizar `privacidade.html` (lista de terceiros e data da versão) ANTES de publicar. Analytics/pixel só com consentimento.
 
 ## Não fazer
 - Não enviar áudio do usuário para servidor sem decisão explícita (custo e LGPD).
