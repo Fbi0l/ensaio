@@ -7,9 +7,12 @@ const raiz = new URL('../', import.meta.url);
 const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const instalado = () => matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches || navigator.standalone === true;
 
+// Safari (e todo navegador do iPhone) não aceita COEP credentialless: recarregar não isola.
+const ehWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+
 /** Recarrega uma vez para o service worker aplicar o isolamento (várias threads). */
 function recarregarParaIsolar(ocupado) {
-  if (self.crossOriginIsolated || ocupado() || sessionStorage.getItem('ensaio-isolar')) return;
+  if (ehWebKit || self.crossOriginIsolated || ocupado() || sessionStorage.getItem('ensaio-isolar')) return;
   sessionStorage.setItem('ensaio-isolar', '1');
   location.reload();
 }

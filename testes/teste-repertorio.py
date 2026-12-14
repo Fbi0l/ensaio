@@ -3,6 +3,7 @@
 # Uso: python3 testes/servidor.py . (em outro terminal) e depois python3 testes/teste-repertorio.py
 import sys
 from playwright.sync_api import sync_playwright
+from navegador import lancar, NOME
 URL = 'http://127.0.0.1:8765'
 falhas = 0
 def conferir(ok, msg):
@@ -11,7 +12,7 @@ def conferir(ok, msg):
     if not ok: falhas += 1
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    b = lancar(p, ['--autoplay-policy=no-user-gesture-required'])
     pg = b.new_page(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
@@ -77,9 +78,13 @@ with sync_playwright() as p:
     pg.mouse.click(caixa['x'] + caixa['width'] - 2, caixa['y'] + 10)
     pg.click('#tocar')
     pg.wait_for_function("document.querySelector('.barra-repertorio')?.textContent.includes('3 de 3')", timeout=60000)
-    pg.wait_for_function("document.getElementById('tocar').getAttribute('aria-label') === 'Pausar'", timeout=20000)
-    conferir(pg.text_content('#titulo') == 'Louvor', 'seguir sozinho: no fim abre a próxima (Louvor, 3 de 3) e já começa a tocar')
-    pg.click('#tocar')
+    if NOME == 'webkit':
+        # O Safari não deixa uma página recém-aberta tocar sozinha: a pessoa toca no ▶ (aparece o aviso).
+        conferir(pg.text_content('#titulo') == 'Louvor', 'seguir sozinho: no fim abre a próxima (Louvor, 3 de 3)')
+    else:
+        pg.wait_for_function("document.getElementById('tocar').getAttribute('aria-label') === 'Pausar'", timeout=20000)
+        conferir(pg.text_content('#titulo') == 'Louvor', 'seguir sozinho: no fim abre a próxima (Louvor, 3 de 3) e já começa a tocar')
+        pg.click('#tocar')
     # Apagar uma música tira do repertório
     pg.goto(URL + '/app/')
     pg.wait_for_selector('.repertorio')

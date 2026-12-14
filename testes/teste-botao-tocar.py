@@ -3,10 +3,11 @@
 # Uso: python3 testes/servidor.py . (em outro terminal) e depois python3 testes/teste-botao-tocar.py
 import sys
 from playwright.sync_api import sync_playwright
+from navegador import lancar
 falhas = 0
 URL='http://127.0.0.1:8765'
 with sync_playwright() as p:
-    b=p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    b=lancar(p, ['--autoplay-policy=no-user-gesture-required'])
     for celular in (False, True):
         ctx=b.new_context(viewport={'width':390,'height':844} if celular else {'width':1366,'height':900}, reduced_motion='reduce', has_touch=celular, is_mobile=celular)
         pg=ctx.new_page(); pg.goto(URL+'/app/index.html')

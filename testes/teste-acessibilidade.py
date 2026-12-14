@@ -7,9 +7,10 @@ if not os.path.exists('/tmp/axe/package/axe.min.js'):
 falhas = 0
 import json
 from playwright.sync_api import sync_playwright
+from navegador import lancar
 AXE = open('/tmp/axe/package/axe.min.js').read()
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = lancar(p)
     for pagina in ['/', '/termos.html', '/privacidade.html', '/app/']:
         for vp in ({'width': 1280, 'height': 900}, {'width': 390, 'height': 844}):
             ctx = b.new_context(viewport=vp, reduced_motion='reduce'); pg = ctx.new_page()

@@ -33,7 +33,11 @@ $('titulo').textContent = projeto.titulo;
 const faixasBlob = Object.fromEntries(ORDEM_FAIXAS.map((n) => [n, projeto.faixas[n].wav]));
 const RETORNO = { click: 'Click', guia: 'Guia' };
 const mixer = new Mixer({ ...faixasBlob, click: null, guia: null }, { retorno: Object.keys(RETORNO) });
-await mixer.pronto();
+try { await mixer.pronto(); } catch (e) {
+  document.querySelector('main').innerHTML = '<div class="vazio vidro"></div>';
+  document.querySelector('main .vazio').textContent = e.message;
+  throw e;
+}
 registrar({ ocupado: () => mixer.tocando });
 
 let timerSalvar = null;

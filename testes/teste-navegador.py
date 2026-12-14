@@ -1,11 +1,12 @@
-# Teste de ponta a ponta do estúdio no Chromium (Playwright), com música sintética.
+# Teste de ponta a ponta do estúdio (Playwright; NAVEGADOR=webkit para o motor do Safari), com música sintética.
 # Uso: python3 testes/servidor.py . (em outro terminal) e depois python3 testes/teste-navegador.py
 import json, time, zipfile, io, sys
 from playwright.sync_api import sync_playwright
+from navegador import lancar
 URL='http://127.0.0.1:8765'
 erros=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    b=lancar(p, ['--autoplay-policy=no-user-gesture-required'])
     ctx=b.new_context(viewport={'width':1366,'height':900}, reduced_motion='reduce', accept_downloads=True)
     pg=ctx.new_page()
     pg.on('console', lambda m: erros.append(f'{m.type}: {m.text}') if m.type in ('error','warning') else None)
@@ -55,7 +56,7 @@ with sync_playwright() as p:
     caminho='/tmp/vs-navegador.zip'; dl.save_as(caminho)
     z=zipfile.ZipFile(caminho); print('zip:', dl.suggested_filename, [(i.filename, i.file_size) for i in z.infolist()], 'teste:', z.testzip())
     # Recarregar: ajustes salvos?
-    pg.reload(); pg.wait_for_function("document.getElementById('info-grade').textContent.includes('BPM')", timeout=60000)
+    pg.reload(); pg.wait_for_function("/^\\d/.test(document.getElementById('info-grade').textContent) && document.querySelectorAll('#tom option').length > 5", timeout=60000)
     pg.wait_for_timeout(1000)
     print('depois de recarregar, tom =', pg.eval_on_selector('#tom','e=>e.value'), 'contagem =', pg.eval_on_selector('#contagem-antes','e=>e.value'))
     pg.set_viewport_size({'width':390,'height':844})

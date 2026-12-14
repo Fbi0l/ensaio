@@ -95,9 +95,22 @@ export class Mixer {
   aoMudar(fn) { this.ouvintes.add(fn); return () => this.ouvintes.delete(fn); }
   _avisar() { for (const fn of this.ouvintes) fn(this); }
 
+  /** Espera todas as faixas abrirem. Se uma falhar ao abrir (o WebKit às vezes falha
+   *  à toa e acerta na tentativa seguinte), tenta de novo antes de desistir. */
   async pronto() {
-    await Promise.all([...this.canais.values()].filter((c) => !c.vazio).map(({ el }) =>
-      el.readyState >= 1 ? null : new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }))));
+    const abrir = (nome, el) => new Promise((resolve, reject) => {
+      let tentativas = 0;
+      const ok = () => { el.removeEventListener('error', falhou); resolve(); };
+      const falhou = () => {
+        if (++tentativas > 3) { el.removeEventListener('loadedmetadata', ok); reject(new Error(`Este navegador não conseguiu abrir a faixa "${nome}". Recarregue a página.`)); return; }
+        setTimeout(() => el.load(), 150 * tentativas);
+      };
+      if (el.readyState >= 1) return resolve();
+      el.addEventListener('loadedmetadata', ok, { once: true });
+      el.addEventListener('error', falhou);
+      if (el.error) falhou();
+    });
+    await Promise.all([...this.canais].filter(([, c]) => !c.vazio).map(([nome, c]) => abrir(nome, c.el)));
   }
 
   // `_vez` muda a cada tocar/pausar: o último toque da pessoa sempre vale,

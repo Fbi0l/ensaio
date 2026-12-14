@@ -5,6 +5,7 @@
 # Uso: python3 testes/servidor.py . (em outro terminal) e depois python3 testes/teste-fluxo-separar.py
 import sys, os, subprocess, tempfile
 from playwright.sync_api import sync_playwright
+from navegador import lancar
 URL = 'http://127.0.0.1:8765'
 falhas = 0
 def conferir(ok, msg):
@@ -18,7 +19,7 @@ subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:
                 '-filter_complex', '[0][1][2]amix=inputs=3,volume=2', '-ac', '2', '-ar', '44100', arq], check=True)
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = lancar(p)
     ctx = b.new_context(reduced_motion='reduce')
     pg = ctx.new_page()
     erros = []

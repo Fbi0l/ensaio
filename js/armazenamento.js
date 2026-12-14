@@ -35,14 +35,18 @@ function abrir() {
   return conexao;
 }
 
+// O Safari na janela privada não guarda Blobs no IndexedDB e rejeita sem dizer o motivo (erro null).
+const NAO_GUARDOU = 'O navegador não deixou guardar a música. Numa janela privada/anônima (Safari) o áudio não pode ser guardado: abra o Ensaio numa janela normal. Se não for isso, falta espaço no aparelho.';
+const erroDe = (tx, req) => tx.error || req?.error || new Error(NAO_GUARDOU);
+
 async function operar(loja, modo, acao) {
   const db = await abrir();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(loja, modo);
     const req = acao(tx.objectStore(loja));
     tx.oncomplete = () => resolve(req?.result);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error('Sem espaço para salvar.'));
+    tx.onerror = () => reject(erroDe(tx));
+    tx.onabort = () => reject(erroDe(tx));
   });
 }
 
@@ -72,8 +76,8 @@ export async function salvarPedaco(trabalho, bloco, faixas) {
     const req = lojaT.get(trabalho);
     req.onsuccess = () => { if (req.result) lojaT.put({ ...req.result, feitos: bloco + 1, atualizadoEm: Date.now() }); };
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error('Sem espaço para salvar.'));
+    tx.onerror = () => reject(erroDe(tx));
+    tx.onabort = () => reject(erroDe(tx));
   });
 }
 
@@ -86,7 +90,7 @@ export async function apagarTrabalho(id) {
     tx.objectStore('pedacos').delete(faixaDoTrabalho(id));
     tx.objectStore('trabalhos').delete(id);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(erroDe(tx));
   });
 }
 export const lerProjeto = (id) => operar('projetos', 'readonly', (s) => s.get(id));

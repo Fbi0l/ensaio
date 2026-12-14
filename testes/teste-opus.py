@@ -4,13 +4,14 @@
 # Uso: python3 testes/servidor.py . (em outro terminal) e depois python3 testes/teste-opus.py
 import sys, json
 from playwright.sync_api import sync_playwright
+from navegador import lancar
 falhas = 0
 def conferir(ok, msg):
     global falhas
     print(('OK   ' if ok else 'FALHA ') + msg)
     if not ok: falhas += 1
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(); pg.goto('http://127.0.0.1:8765/app/')
+    b = lancar(p); pg = b.new_page(); pg.goto('http://127.0.0.1:8765/app/')
     r = pg.evaluate("""async () => {
       const o = await import('/js/opus.js');
       const { wavBytes } = await import('/js/dsp.js');

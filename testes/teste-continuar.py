@@ -5,6 +5,7 @@
 # Uso: python3 testes/servidor.py . (em outro terminal) e depois python3 testes/teste-continuar.py
 import sys
 from playwright.sync_api import sync_playwright
+from navegador import lancar
 URL = 'http://127.0.0.1:8765'
 falhas = 0
 def conferir(ok, msg):
@@ -13,7 +14,7 @@ def conferir(ok, msg):
     if not ok: falhas += 1
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = lancar(p)
     pg = b.new_page(reduced_motion='reduce')
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
