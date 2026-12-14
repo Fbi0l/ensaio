@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Medir separação · Ensaio</title>
+<style>body{font:16px system-ui;background:#120b05;color:#f5e6d3;max-width:820px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #4a3220;padding:.4rem;text-align:left}button{font:inherit;padding:.6rem 1.2rem;border-radius:999px;border:0;background:#ff9f1c;color:#120b05;font-weight:700;cursor:pointer}</style></head>
+<body>
+<h1>Medir a velocidade da separação</h1>
+<p>Página de teste do Ensaio (não faz parte do app). Roda o modelo do processador com opções diferentes, 3 trechos de 7,8 s cada, e mostra o tempo e a memória. Leva alguns minutos; deixe a aba aberta e na frente.</p>
+<p id="info"></p>
+<button id="ir">Começar</button>
+<table><thead><tr><th>Opção</th><th>Abrir modelo</th><th>Trechos (s)</th><th>Média</th><th>Memória</th></tr></thead><tbody id="tab"></tbody></table>
+<pre id="json"></pre>
+<script type="module">
+import { CONFIG } from '../js/config.js';
+const hw = navigator.hardwareConcurrency || 4;
+const q = new URLSearchParams(location.search);
+document.getElementById('info').textContent = `Processadores: ${hw} · isolada (várias threads): ${self.crossOriginIsolated ? 'sim' : 'não'} · memória: ${navigator.deviceMemory ?? '?'} GB · ${navigator.userAgent.match(/Chrome\/[\d.]+|Firefox\/[\d.]+|Version\/[\d.]+ Safari/)?.[0] || ''}`;
+const atual = self.crossOriginIsolated ? Math.min(hw, 8) : 1;
+const variantes = [
+  { nome: `Hoje: ${atual} threads, sem otimização`, threads: atual, opt: 'disabled' },
+  ...(self.crossOriginIsolated && hw > 8 ? [{ nome: `${hw} threads, sem otimização`, threads: hw, opt: 'disabled' }] : []),
+  ...(self.crossOriginIsolated && hw > 2 ? [{ nome: `${Math.max(2, Math.floor(hw / 2))} threads, sem otimização`, threads: Math.max(2, Math.floor(hw / 2)), opt: 'disabled' }] : []),
+  { nome: `${atual} threads, otimização básica`, threads: atual, opt: 'basic' },
+].filter((v) => !q.get('so') || v.opt === q.get('so'));
+const resultados = [];
+async function memoria() { try { return Math.round((await performance.measureUserAgentSpecificMemory()).bytes / 2 ** 20) + ' MB'; } catch { return '?'; } }
+function rodar(v) {
+  return new Promise((ok) => {
+    const linha = document.getElementById('tab').insertRow();
+    linha.innerHTML = '<td></td><td>…</td><td></td><td></td><td></td>';
+    linha.cells[0].textContent = v.nome;
+    const w = new Worker('./medir-separacao.worker.js');
+    let pico = 0;
+    const vigia = setInterval(async () => { try { const m = (await performance.measureUserAgentSpecificMemory()).bytes / 2 ** 20; pico = Math.max(pico, m); linha.cells[4].textContent = `${Math.round(pico)} MB`; } catch {} }, 3000);
+    const fim = (r) => { clearInterval(vigia); w.terminate(); resultados.push({ ...v, ...r, picoMB: Math.round(pico) }); document.getElementById('json').textContent = JSON.stringify(resultados); ok(); };
+    w.onmessage = ({ data: d }) => {
+      if (d.tipo === 'pedaco') linha.cells[2].textContent += (d.k ? ' · ' : '') + d.s.toFixed(1);
+      if (d.tipo === 'fim') { linha.cells[1].textContent = d.criar.toFixed(1) + ' s'; const m = d.tempos.slice(1); linha.cells[3].textContent = (m.reduce((a, b) => a + b, 0) / m.length).toFixed(1) + ' s'; fim(d); }
+      if (d.tipo === 'erro') { linha.cells[1].textContent = 'erro: ' + d.mensagem; fim({ erro: d.mensagem }); }
+    };
+    w.onerror = () => { linha.cells[1].textContent = 'o processo caiu (memória?)'; fim({ erro: 'caiu' }); };
+  });
+}
+document.getElementById('ir').onclick = async (e) => {
+  e.target.disabled = true;
+  for (const v of variantes) await rodar(v);
+  document.getElementById('json').textContent = JSON.stringify(resultados);
+  window.resultadoMedicao = resultados;
+};
+</script>
+</body></html>
