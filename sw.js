@@ -6,7 +6,7 @@
 // 4) recebe músicas do menu "Compartilhar" do Android.
 // O modelo de IA continua no cache próprio do worker de separação (ensaio-modelos-v1).
 
-const VERSAO = 'ensaio-app-v1';
+const VERSAO = 'ensaio-app-v2';
 const CACHE_APP = VERSAO;
 const CACHE_MOTOR = 'ensaio-motor-v1';
 const CACHE_COMPARTILHADO = 'ensaio-compartilhado';
@@ -33,7 +33,7 @@ self.addEventListener('install', (ev) => {
   ev.waitUntil((async () => {
     const cache = await caches.open(CACHE_APP);
     // Um arquivo que falhe não pode impedir a instalação: guarda o que der.
-    await Promise.all(ARQUIVOS.map((a) => cache.add(new Request(new URL(a, base), { cache: 'reload' })).catch(() => {})));
+    await Promise.all(ARQUIVOS.map((a) => cache.add(new Request(new URL(a, base), { cache: 'no-cache' })).catch(() => {})));
     await self.skipWaiting();
   })());
 });
@@ -43,7 +43,7 @@ self.addEventListener('activate', (ev) => {
     for (const nome of await caches.keys()) {
       if (nome.startsWith('ensaio-app-') && nome !== CACHE_APP) await caches.delete(nome);
     }
-    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable().catch(() => {});
+    if (self.registration.navigationPreload) await self.registration.navigationPreload.disable().catch(() => {});
     await self.clients.claim();
   })());
 });
@@ -62,7 +62,9 @@ async function redePrimeiro(ev) {
   const req = ev.request;
   const cache = await caches.open(CACHE_APP);
   try {
-    const resp = (ev.preloadResponse && await ev.preloadResponse) || await fetch(req);
+    // no-cache: sempre confere com o servidor (rápido quando não mudou: 304). Sem isso o
+    // cache de 10 min do GitHub Pages misturava arquivos novos e antigos depois de publicar.
+    const resp = await fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' });
     if (resp.ok && req.method === 'GET') cache.put(req, resp.clone()).catch(() => {});
     return isolar(resp);
   } catch {
