@@ -1,7 +1,8 @@
 // Limites do aparelho, medidos em testes/teste-carga.mjs (dezembro de 2026):
 // - memória: a separação precisa de ~135 MB por minuto de música além do básico
 //   (15 min ≈ 2 GB); tom e VS ficam abaixo disso.
-// - espaço: as 6 faixas em WAV ocupam ~61 MB por minuto de música.
+// - espaço: durante a separação os pedaços ficam em WAV (~61 MB por minuto); no fim as
+//   faixas são compactadas em Opus (~6 MB por minuto) e os pedaços apagados.
 // Melhor recusar com uma mensagem clara do que deixar a aba fechar no meio.
 
 export const MB_POR_MINUTO_MEMORIA = 135;
@@ -43,8 +44,8 @@ export function podeSeparar(segundos, { memoriaGB, celular, estimativa } = {}) {
   }
   if (estimativa?.quota) {
     const livreMB = (estimativa.quota - (estimativa.usage || 0)) / 2 ** 20;
-    // Durante a separação os pedaços ficam guardados até as faixas finais serem salvas (≈2x).
-    const precisa = espacoNecessarioMB(segundos) * 2.1;
+    // Durante a separação os pedaços (WAV) ficam guardados até as faixas finais serem salvas.
+    const precisa = espacoNecessarioMB(segundos) * 1.25;
     if (livreMB < precisa) return `Falta espaço no aparelho: esta música precisa de uns ${Math.ceil(precisa)} MB e há ${Math.floor(livreMB)} MB livres para o app. Apague músicas antigas e tente de novo.`;
   }
   return null;

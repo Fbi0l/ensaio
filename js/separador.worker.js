@@ -3,6 +3,7 @@
 import { separar, N_AMOSTRAS, TAXA, FAIXAS, PASSO, contarBlocos } from './separacao-core.js';
 import { wavCabecalho, criarResumo } from './dsp.js';
 import { lerTrabalho, salvarPedaco, lerPedacos } from './armazenamento.js';
+import { codificarOpus, opusDisponivel } from './opus.js';
 
 let ort = null;
 let sessao = null;
@@ -189,11 +190,20 @@ self.onmessage = async (ev) => {
     }
     const prontos = trabalho ? (await lerPedacos(trabalho)).sort((x, y) => x.bloco - y.bloco) : naMemoria.filter(Boolean);
     if (prontos.length < total) throw new Error('Faltaram pedaços da separação. Tente de novo.');
-    // WAV final montado dos Blobs guardados, sem copiar o áudio.
-    const prontas = FAIXAS.map((_, f) => ({
-      wav: new Blob([wavCabecalho(n, 2, TAXA), ...prontos.map((p) => p.faixas[f])], { type: 'audio/wav' }),
-      ...resumo.resultado(f),
-    }));
+    // Faixas finais: Opus/Ogg (~10x menor) quando o navegador grava e toca; senão
+    // WAV montado dos Blobs guardados, sem copiar o áudio.
+    const compactar = msg.config.compactar && await opusDisponivel();
+    const prontas = [];
+    for (let f = 0; f < FAIXAS.length; f++) {
+      let arquivo = null;
+      if (compactar) {
+        avisar('compactando', { feito: f, total: FAIXAS.length });
+        try {
+          arquivo = await codificarOpus((async function* () { for (const p of prontos) yield new Int16Array(await p.faixas[f].arrayBuffer()); })(), n);
+        } catch { arquivo = null; /* cai para WAV */ }
+      }
+      prontas.push({ wav: arquivo || new Blob([wavCabecalho(n, 2, TAXA), ...prontos.map((p) => p.faixas[f])], { type: 'audio/wav' }), ...resumo.resultado(f) });
+    }
     self.postMessage({ tipo: 'pronto', faixas: prontas, motor });
   } catch (e) {
     if (e.gpu) return avisar('gpu-falhou', { mensagem: e.message });

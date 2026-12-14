@@ -69,9 +69,9 @@ export function stft(x, tam, salto, aoQuadro) {
 
 // ---------- WAV ----------
 
-/** Mono com metade da taxa, direto do WAV 16 bits (sem converter os canais inteiros). */
-export function monoReduzido(buf) {
-  const { pcm, canais, taxa, n: total } = wavInt16(buf);
+/** Mono com metade da taxa, direto do PCM 16 bits (sem converter os canais inteiros). */
+export function monoReduzido(fonte) {
+  const { pcm, canais, taxa, n: total } = fonte.pcm ? fonte : wavInt16(fonte);
   const n = Math.floor(total / 2);
   const m = new Float32Array(n);
   const k = 1 / (32768 * 2 * canais);

@@ -34,6 +34,13 @@ export const analisarMusica = (faixas, aoAvisar) => pedir('analisar', { faixas }
 export const transporFaixa = (blob, semitons) => pedir('transpor', { blob, semitons });
 export const montarVS = (dados, aoAvisar) => pedir('vs', dados, aoAvisar);
 export const calcularPicos = (blob, colunas) => pedir('picos', { blob, colunas });
+export const emWav = (blob) => pedir('wav', { blob });
+export const compactarFaixa = (blob) => pedir('compactar', { blob });
+
+/** Este navegador grava e toca faixas compactadas (Opus)? */
+export function podeCompactar() {
+  try { return typeof AudioEncoder !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs=opus') !== ''; } catch { return false; }
+}
 
 // ---------- Guia falada ----------
 export const VOZES_GUIA = { masculina: 'Masculina', feminina: 'Feminina' };

@@ -80,9 +80,9 @@ export function esticar(canais, fator) {
 }
 
 // Sinc com janela de Kaiser, tabela de fases fracionárias.
-const TAPS = 16, FASES = 512;
+export const TAPS = 16, FASES = 512;
 const cacheSinc = new Map();
-function tabelaSinc(corte) {
+export function tabelaSinc(corte) {
   const chave = corte.toFixed(4);
   if (cacheSinc.has(chave)) return cacheSinc.get(chave);
   const beta = 7, i0 = (x) => { let s = 1, t = 1; for (let k = 1; k < 25; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
@@ -126,11 +126,11 @@ export function reamostrar(x, razao, n) {
 }
 
 /**
- * Muda o tom de um WAV 16 bits e devolve outro WAV, um canal por vez
+ * Muda o tom de uma faixa (lida por lerAudio, ou um WAV) e devolve um WAV, um canal por vez
  * (pico de memória ≈ 3 canais em Float32 em vez de ~10).
  */
-export function transporWav(buf, semitons, { wavInt16, canalFloat, wavCabecalho }) {
-  const fonte = wavInt16(buf);
+export function transporWav(entrada, semitons, { wavInt16, canalFloat, wavCabecalho }) {
+  const fonte = entrada.pcm ? entrada : wavInt16(entrada); // faixa já lida (lerAudio) ou WAV
   const { pcm, canais, n, taxa } = fonte;
   const out = new Uint8Array(44 + n * canais * 2);
   out.set(wavCabecalho(n, canais, taxa));

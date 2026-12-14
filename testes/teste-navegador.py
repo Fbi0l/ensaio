@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     pg.screenshot(path='/tmp/est-vs.png', full_page=True)
     # Tocar com contagem
-    pg.check('#contagem-antes')
+    pg.select_option('#contagem-antes', '1')
     pg.click('#tocar'); pg.wait_for_timeout(500)
     print('contando?', pg.get_attribute('#tocar','class'))
     pg.wait_for_timeout(2500)
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     # Recarregar: ajustes salvos?
     pg.reload(); pg.wait_for_function("document.getElementById('info-grade').textContent.includes('BPM')", timeout=60000)
     pg.wait_for_timeout(1000)
-    print('depois de recarregar, tom =', pg.eval_on_selector('#tom','e=>e.value'), 'contagem =', pg.is_checked('#contagem-antes'))
+    print('depois de recarregar, tom =', pg.eval_on_selector('#tom','e=>e.value'), 'contagem =', pg.eval_on_selector('#contagem-antes','e=>e.value'))
     pg.set_viewport_size({'width':390,'height':844})
     pg.wait_for_timeout(400)
     pg.screenshot(path='/tmp/est-celular.png', full_page=True)

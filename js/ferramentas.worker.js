@@ -1,7 +1,8 @@
 // Worker das ferramentas de VS: análise (BPM, tom, partes), mudar o tom e montar a VS.
 // Tudo no aparelho; nada sai do navegador.
 import { analisar, QUADRO_ENERGIA } from './analise-core.js';
-import { monoReduzido, wavInt16, canalFloat, wavCabecalho, resumoInt16 } from './dsp.js';
+import { monoReduzido, wavInt16, canalFloat, wavCabecalho, resumoInt16, wavBytes } from './dsp.js';
+import { lerAudio, codificarOpus } from './opus.js';
 import { transporWav } from './transpor-core.js';
 import { montarVS } from './vs-core.js';
 import { criarZip } from './zip.js';
@@ -14,7 +15,7 @@ async function fazerAnalise(id, { faixas }) {
   const nomes = Object.keys(faixas);
   for (const [i, nome] of nomes.entries()) {
     avisar(id, { fase: 'lendo', feito: i, total: nomes.length });
-    const r = monoReduzido(await faixas[nome].arrayBuffer());
+    const r = monoReduzido(await lerAudio(faixas[nome]));
     taxa = r.taxa;
     const x = r.mono;
     if (!mix) { mix = new Float32Array(x.length); harmonico = new Float32Array(x.length); }
@@ -35,23 +36,37 @@ async function fazerAnalise(id, { faixas }) {
 }
 
 async function fazerTranspor(id, { blob, semitons }) {
-  return new Blob([transporWav(await blob.arrayBuffer(), semitons, { wavInt16, canalFloat, wavCabecalho })], { type: 'audio/wav' });
+  return new Blob([transporWav(await lerAudio(blob), semitons, { wavInt16, canalFloat, wavCabecalho })], { type: 'audio/wav' });
 }
 
 async function fazerVS(id, dados) {
   const faixas = {};
-  for (const [nome, blob] of Object.entries(dados.faixas)) faixas[nome] = await blob.arrayBuffer();
+  for (const [nome, blob] of Object.entries(dados.faixas)) faixas[nome] = await lerAudio(blob);
   const arquivos = montarVS({ ...dados, faixas }, (m) => avisar(id, m));
   avisar(id, { fase: 'zip' });
   return criarZip(arquivos);
 }
 
 async function fazerPicos(id, { blob, colunas }) {
-  const { pcm, canais } = wavInt16(await blob.arrayBuffer());
+  const { pcm, canais } = await lerAudio(blob);
   return resumoInt16(pcm, canais, colunas).picos;
 }
 
-const ACOES = { analisar: fazerAnalise, transpor: fazerTranspor, vs: fazerVS, picos: fazerPicos };
+/** Faixa em WAV (para baixar), venha de WAV ou de Opus. */
+async function fazerWav(id, { blob }) {
+  const f = await lerAudio(blob);
+  if (blob.type === 'audio/wav' || f.pcm.byteOffset === 44) return blob;
+  return new Blob([wavCabecalho(f.n, f.canais, f.taxa), f.pcm], { type: 'audio/wav' });
+}
+
+/** Faixa WAV → Opus/Ogg (~10x menor), para compactar músicas antigas. */
+async function fazerCompactar(id, { blob }) {
+  const f = await lerAudio(blob);
+  async function* tudo() { yield f.pcm; }
+  return codificarOpus(tudo(), f.n, f.canais);
+}
+
+const ACOES = { analisar: fazerAnalise, transpor: fazerTranspor, vs: fazerVS, picos: fazerPicos, wav: fazerWav, compactar: fazerCompactar };
 
 onmessage = async (ev) => {
   const { id, acao, dados } = ev.data;

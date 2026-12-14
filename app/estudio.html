@@ -60,7 +60,10 @@
           <select id="tom" aria-describedby="tom-status"></select>
           <span id="tom-status" class="suave" aria-live="polite" style="font-size:.8rem"></span>
         </label>
-        <label class="linha" title="Um compasso de click (e guia) antes de começar a tocar"><input type="checkbox" id="contagem-antes"> Contagem</label>
+        <label class="velocidade" title="Click (e guia contando) antes de começar a tocar">
+          <span class="suave">Contagem</span>
+          <select id="contagem-antes"><option value="0">Sem</option><option value="1">1 compasso</option><option value="2">2 compassos</option></select>
+        </label>
         <span class="chip" id="info-grade" title="Andamento e compasso">… BPM</span>
         <button class="botao" id="ver-trilhas" aria-pressed="true" aria-controls="trilhas" title="Mostrar cada faixa numa linha">Faixas separadas</button>
       </div>
@@ -128,7 +131,9 @@
           <label class="opcao"><input type="checkbox" id="vs-separadas"> Faixas separadas (voz, guitarra, baixo…)</label>
           <label class="opcao"><input type="checkbox" id="vs-click"> Click</label>
           <label class="opcao"><input type="checkbox" id="vs-guia"> Guia falada</label>
-          <label class="opcao"><input type="checkbox" id="vs-contagem"> 1 compasso de contagem no início</label>
+          <label class="opcao" for="vs-contagem">Contagem no início:
+            <select id="vs-contagem"><option value="0">Sem</option><option value="1">1 compasso</option><option value="2">2 compassos</option></select>
+          </label>
           <label class="opcao"><input type="checkbox" id="vs-pular"> Cortar as partes marcadas com “Pular”</label>
           <button class="botao principal grande" id="baixar-vs">Baixar VS (.zip)</button>
           <div id="vs-progresso" hidden>

@@ -111,18 +111,34 @@ export function gerarGuia(grade, duracao, partes, palavras, taxa = 44100) {
   return x;
 }
 
-/** Contagem de um compasso (click + números falados), para pôr antes da música. */
-export function gerarContagem(grade, { som = 'classico', acento = true } = {}, palavras = null, primeiraParte = null, taxa = 44100) {
+/**
+ * Contagem antes da música (click + números falados), de 1 ou 2 compassos.
+ * 1 compasso: "um, dois, três, quatro" (ou "Intro… três, quatro" quando a 1ª parte tem nome).
+ * 2 compassos: "um… dois…" (nos tempos 1 e 3) e depois a contagem completa, como nas multitracks.
+ */
+export function gerarContagem(grade, { som = 'classico', acento = true } = {}, palavras = null, primeiraParte = null, taxa = 44100, compassos = 1) {
   const P = 60 / grade.bpm;
-  const n = Math.round(P * grade.compasso * taxa);
+  const m = grade.compasso;
+  const qtd = Math.max(1, Math.min(2, Math.round(compassos) || 1));
+  const n = Math.round(P * m * qtd * taxa);
   const click = new Float32Array(n), guia = new Float32Array(n);
   const sons = sonsClick(som, taxa);
-  for (let b = 0; b < grade.compasso; b++) {
-    colar(click, b === 0 && acento ? sons.acento : sons.tempo, b * P * taxa);
-    if (palavras) {
-      // "Intro… três, quatro" quando a primeira parte tem nome; senão "um, dois, três, quatro".
-      const w = b < 2 && primeiraParte && palavras[primeiraParte] && grade.compasso >= 4 ? (b === 0 ? primeiraParte : null) : PALAVRAS_NUMEROS[b];
-      if (w && palavras[w]) colar(guia, palavras[w], b * P * taxa);
+  const falar = (w, t) => { if (w && palavras?.[w]) colar(guia, palavras[w], t * taxa); };
+  for (let c = 0; c < qtd; c++) {
+    const ultimo = c === qtd - 1;
+    for (let b = 0; b < m; b++) {
+      const t = (c * m + b) * P;
+      colar(click, b === 0 && acento ? sons.acento : sons.tempo, t * taxa);
+      if (!palavras) continue;
+      if (!ultimo) {
+        // compasso de preparação: "um" no 1 e "dois" na metade
+        if (b === 0) falar('um', t);
+        if (b === Math.floor(m / 2) && m >= 2) falar('dois', t);
+      } else if (b < 2 && primeiraParte && palavras[primeiraParte] && m >= 4) {
+        if (b === 0) falar(primeiraParte, t);
+      } else {
+        falar(PALAVRAS_NUMEROS[b], t);
+      }
     }
   }
   return { click, guia };

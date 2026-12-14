@@ -9,7 +9,7 @@ import { avisar, abas, icone, escapar, baixarArquivo, nomeArquivo, NOMES_FAIXAS,
 import { iniciarAoVivo } from './ao-vivo.js';
 import { registrar } from './instalar.js';
 import { criarTrilhas } from './trilhas.js';
-import { calcularPicos } from './ferramentas.js';
+import { calcularPicos, emWav } from './ferramentas.js';
 
 const $ = (id) => document.getElementById(id);
 const LIMIAR_SILENCIO = 0.004;
@@ -77,11 +77,17 @@ $('canais').addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.mudo) mixer.alternarMudo(b.dataset.mudo);
   if (b.dataset.solo) mixer.alternarSolo(b.dataset.solo);
-  if (b.dataset.baixar) baixarArquivo(faixasBlob[b.dataset.baixar], `${nomeArquivo(projeto.titulo)} - ${NOMES_FAIXAS[b.dataset.baixar].replace('/', '-')}.wav`);
+  if (b.dataset.baixar) baixarFaixa(b.dataset.baixar);
 });
+// As faixas podem estar guardadas compactadas (Opus): na hora de baixar, sai WAV.
+async function baixarFaixa(n) {
+  try {
+    baixarArquivo(await emWav(faixasBlob[n]), `${nomeArquivo(projeto.titulo)} - ${NOMES_FAIXAS[n].replace('/', '-')}.wav`);
+  } catch (e) { avisar(`Não consegui preparar a faixa: ${e.message}`, 'erro'); }
+}
 $('baixar-todas').addEventListener('click', async () => {
   for (const n of ORDEM_FAIXAS) {
-    baixarArquivo(faixasBlob[n], `${nomeArquivo(projeto.titulo)} - ${NOMES_FAIXAS[n].replace('/', '-')}.wav`);
+    await baixarFaixa(n);
     await new Promise((r) => setTimeout(r, 400));
   }
 });

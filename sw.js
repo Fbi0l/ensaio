@@ -22,7 +22,7 @@ const ARQUIVOS = [
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-maskable-192.png', 'icones/icone-maskable-512.png', 'icones/apple-touch-icon.png', 'icones/favicon-32.png',
   'js/analise-core.js', 'js/ao-vivo.js', 'js/armazenamento.js', 'js/audio-util.js', 'js/biblioteca.js', 'js/click-core.js',
   'js/config.js', 'js/dsp.js', 'js/estudio.js', 'js/ferramentas.js', 'js/ferramentas.worker.js', 'js/gravador.js',
-  'js/instalar.js', 'js/limites.js', 'js/mixer.js', 'js/onda.js', 'js/separacao-core.js', 'js/separador.js', 'js/separador.worker.js',
+  'js/instalar.js', 'js/limites.js', 'js/mixer.js', 'js/opus.js', 'js/onda.js', 'js/separacao-core.js', 'js/separador.js', 'js/separador.worker.js',
   'js/transpor-core.js', 'js/trilhas.js', 'js/ui.js', 'js/vs-core.js', 'js/zip.js',
   ...VOZES.flatMap((v) => PALAVRAS.map((p) => `audio/guia/${v}/${p}.mp3`)),
 ];

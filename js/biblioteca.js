@@ -1,6 +1,7 @@
 // Tela "Minhas músicas": envio, separação e lista de projetos.
 import { decodificarArquivo, formatarTempo, formatarBytes } from './audio-util.js';
 import { separarAudio, cancelarSeparacao } from './separador.js';
+import { podeCompactar, compactarFaixa } from './ferramentas.js';
 import { contarBlocos } from './separacao-core.js';
 import * as db from './armazenamento.js';
 import { avisar, icone, escapar } from './ui.js';
@@ -34,6 +35,11 @@ function mostrarProgresso(titulo, pct, detalhe) {
   barra.firstElementChild.style.width = `${pct}%`;
   barra.setAttribute('aria-valuenow', Math.round(pct));
   if (detalhe != null) $('proc-detalhe').textContent = detalhe;
+}
+
+/** Só para testes automáticos (localStorage 'ensaio-modelo-teste' = '1'): usa o modelo falso do worker. */
+function modoTeste() {
+  try { return localStorage.getItem('ensaio-modelo-teste') === '1'; } catch { return false; }
 }
 
 // ---------- Durante a separação: tela acesa, progresso no título, aviso ao fechar ----------
@@ -87,6 +93,8 @@ async function processar(arquivo, retomar = null) {
         mostrarProgresso('Iniciando o motor…', 10, m.motor === 'webgpu' ? 'Usando a placa de vídeo (rápido).' : 'Usando o processador (mais lento).');
       } else if (m.tipo === 'fase' && m.fase === 'separando') {
         mostrarProgresso('Separando as faixas…', 11, `0 de ${blocos} partes`);
+      } else if (m.tipo === 'compactando') {
+        mostrarProgresso('Compactando as faixas…', 97 + m.feito * 0.3, `${m.feito + 1} de ${m.total} · ocupa ~10x menos espaço`);
       } else if (m.tipo === 'retomando') {
         mostrarProgresso('Continuando de onde parou…', 11 + (m.feitos / m.total) * 86, `${m.feitos} de ${m.total} partes já estavam prontas`);
       } else if (m.tipo === 'progresso') {
@@ -99,7 +107,7 @@ async function processar(arquivo, retomar = null) {
       } else if (m.tipo === 'aviso') {
         $('proc-detalhe').textContent = m.mensagem;
       }
-    });
+    }, { trabalho: trabalho?.id, compactar: podeCompactar(), modeloDeTeste: modoTeste() });
 
     mostrarProgresso('Salvando…', 99, '');
     const projeto = { id: db.novoId(), titulo, duracao: audio.duracao, criadoEm: Date.now(), motor, faixas };
@@ -179,6 +187,50 @@ async function listar() {
   }
   const { usado, cota } = await db.espacoUsado();
   $('espaco').textContent = usado ? `${formatarBytes(usado)} usados${cota ? ` de ${formatarBytes(cota)}` : ''}` : '';
+  oferecerCompactar(projetos);
+}
+
+// ---------- Compactar músicas antigas (guardadas em WAV) ----------
+async function oferecerCompactar(projetos) {
+  $('compactar')?.remove();
+  if (!podeCompactar() || ocupado) return;
+  const ehWav = async (b) => String.fromCharCode(...new Uint8Array(await b.slice(0, 4).arrayBuffer())) === 'RIFF';
+  const antigos = [];
+  for (const p of projetos) if (await ehWav(Object.values(p.faixas)[0].wav)) antigos.push(p);
+  if (!antigos.length) return;
+  const total = antigos.reduce((s, p) => s + Object.values(p.faixas).reduce((x, f) => x + f.wav.size, 0), 0);
+  const el = document.createElement('div');
+  el.id = 'compactar';
+  el.className = 'pendente vidro';
+  el.innerHTML = `
+    <div><strong>Liberar espaço:</strong> ${antigos.length === 1 ? '1 música está guardada' : `${antigos.length} músicas estão guardadas`} sem compactar (${formatarBytes(total)}). Compactando, ocupam ~10x menos.</div>
+    <button class="botao principal" data-compactar>Compactar</button>`;
+  $('lista').before(el);
+  el.querySelector('[data-compactar]').addEventListener('click', async (ev) => {
+    const bt = ev.currentTarget;
+    bt.disabled = true;
+    ocupado = true;
+    let antes = 0, depois = 0;
+    try {
+      for (const [i, p] of antigos.entries()) {
+        for (const [k, nome] of Object.keys(p.faixas).entries()) {
+          bt.textContent = `Compactando ${i + 1}/${antigos.length} · faixa ${k + 1}/6…`;
+          const f = p.faixas[nome];
+          if (!(await ehWav(f.wav))) continue;
+          const ogg = await compactarFaixa(f.wav);
+          antes += f.wav.size; depois += ogg.size;
+          p.faixas[nome] = { ...f, wav: ogg };
+        }
+        await db.salvarProjeto(p);
+      }
+      avisar(`Pronto: ${formatarBytes(antes)} viraram ${formatarBytes(depois)}.`, 'ok');
+    } catch (e) {
+      avisar(`Não consegui compactar: ${e.message}. O que já foi feito ficou salvo.`, 'erro');
+    } finally {
+      ocupado = false;
+      listar();
+    }
+  });
 }
 
 $('lista').addEventListener('click', async (e) => {

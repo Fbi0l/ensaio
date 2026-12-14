@@ -11,11 +11,15 @@ import { avisar, icone, escapar, baixarArquivo, nomeArquivo } from './ui.js';
 const $ = (id) => document.getElementById(id);
 const TAXA = 44100;
 const VERSAO_ANALISE = 3; // 2: voz que é só vazamento não conta; 3: sem parte curta/Final repetido
-const PADRAO = { semitons: 0, som: 'classico', acento: true, subdivisao: false, voz: 'masculina', contagem: false,
-  vs: { separadas: true, click: true, guia: true, lr: true, contagem: true, pular: true } };
+const PADRAO = { semitons: 0, som: 'classico', acento: true, subdivisao: false, voz: 'masculina', contagem: 1,
+  vs: { separadas: true, click: true, guia: true, lr: true, contagem: 1, pular: true } };
+// Contagem era sim/não (desligada por padrão); agora é 0, 1 ou 2 compassos, com 1 por padrão.
+const compassosDe = (v) => (v === true || v === false || v == null ? 1 : Math.max(0, Math.min(2, Number(v) || 0)));
 
 export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
   const aj = projeto.ajustes = { ...PADRAO, ...projeto.ajustes, vs: { ...PADRAO.vs, ...projeto.ajustes?.vs } };
+  aj.contagem = compassosDe(aj.contagem);
+  aj.vs.contagem = compassosDe(aj.vs.contagem);
   let analise = projeto.analise?.versao === VERSAO_ANALISE ? projeto.analise : null;
   const duracao = () => mixer.duracao || projeto.duracao;
   const grade = () => analise && { bpm: analise.bpm, compasso: analise.compasso, primeiroTempo: analise.primeiroTempo };
@@ -87,7 +91,7 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
     if (mixer.ativo(canalGuia)) { try { palavras = await carregarPalavras(aj.voz); } catch { /* só click */ } }
     const atual = parteEm(mixer.tempo);
     const noInicio = atual && Math.abs(analise.partes[atual.i].inicio - mixer.tempo) < 0.3 ? analise.partes[atual.i].nome : null;
-    const { click, guia } = gerarContagem(g, aj, palavras, noInicio, ctx.sampleRate);
+    const { click, guia } = gerarContagem(g, aj, palavras, noInicio, ctx.sampleRate, aj.contagem);
     const fontes = [];
     const t0 = ctx.currentTime + 0.06;
     for (const [dados, canal] of [[click, canalClick], [guia, canalGuia]]) {
@@ -316,16 +320,17 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
   $('voz').innerHTML = Object.entries(VOZES_GUIA).map(([k, v]) => `<option value="${k}" ${k === aj.voz ? 'selected' : ''}>${v}</option>`).join('');
   $('acento').checked = aj.acento;
   $('subdivisao').checked = aj.subdivisao;
-  $('contagem-antes').checked = aj.contagem;
+  $('contagem-antes').value = String(aj.contagem);
   for (const [id, chave] of [['som', 'som'], ['voz', 'voz']]) $(id).addEventListener('change', (e) => { aj[chave] = e.target.value; salvar(); atualizarRetorno(); });
   for (const [id, chave] of [['acento', 'acento'], ['subdivisao', 'subdivisao']]) $(id).addEventListener('change', (e) => { aj[chave] = e.target.checked; salvar(); atualizarRetorno(); });
-  $('contagem-antes').addEventListener('change', (e) => { aj.contagem = e.target.checked; salvar(); });
+  $('contagem-antes').addEventListener('change', (e) => { aj.contagem = Number(e.target.value); salvar(); });
 
   // ---------- VS ----------
   for (const k of Object.keys(PADRAO.vs)) {
     const el = $(`vs-${k}`);
-    el.checked = aj.vs[k];
-    el.addEventListener('change', () => { aj.vs[k] = el.checked; salvar(); });
+    const ehLista = el.tagName === 'SELECT';
+    if (ehLista) el.value = String(aj.vs[k]); else el.checked = aj.vs[k];
+    el.addEventListener('change', () => { aj.vs[k] = ehLista ? Number(el.value) : el.checked; salvar(); });
   }
   let exportando = false;
   $('baixar-vs').addEventListener('click', async () => {

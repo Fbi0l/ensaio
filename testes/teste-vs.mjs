@@ -20,7 +20,20 @@ const partes = m.verdade.map((p, i) => ({ inicio: i ? p.inicio : 0, nome: p.nome
 const grade = { bpm: 120, compasso: 4, primeiroTempo: 0.5 };
 const t0 = performance.now();
 const arquivos = montarVS({ faixas, volumes: { voz: 0 }, grade, partes, duracao: m.duracao, palavras,
-  op: { separadas: true, click: true, guia: true, lr: true, contagem: true, pular: true, som: 'classico', acento: true, titulo: 'Teste', tom: 'G' } });
+  op: { separadas: true, click: true, guia: true, lr: true, contagem: 2, pular: true, som: 'classico', acento: true, titulo: 'Teste', tom: 'G' } });
 const zip = criarZip(arquivos);
 writeFileSync('/tmp/vs-teste.zip', Buffer.from(await zip.arrayBuffer()));
 console.log(`ZIP com ${arquivos.length} arquivos, ${(zip.size / 1e6).toFixed(1)} MB, ${(performance.now() - t0).toFixed(0)} ms`);
+
+// Contagem de 1 e 2 compassos: duração certa e "um… dois…" antes da contagem completa
+{
+  const { gerarContagem } = await import('../js/click-core.js');
+  const g = { bpm: 120, compasso: 4, primeiroTempo: 0 };
+  const c1 = gerarContagem(g, {}, palavras, null, 44100, 1);
+  const c2 = gerarContagem(g, {}, palavras, null, 44100, 2);
+  const ok = c1.click.length === 88200 && c2.click.length === 176400;
+  const fala = (x, t) => { let e = 0; for (let i = Math.round(t * 44100); i < Math.round((t + 0.3) * 44100); i++) e += x[i] * x[i]; return e > 1; };
+  const padrao2 = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t) => fala(c2.guia, t) ? 'f' : '-').join('');
+  console.log(`${ok && padrao2 === 'f-f-ffff' ? 'OK  ' : 'FALHA'} contagem: 1 compasso = 2 s, 2 compassos = 4 s; fala nos tempos ${padrao2} (esperado f-f-ffff)`);
+  if (!(ok && padrao2 === 'f-f-ffff')) process.exitCode = 1;
+}

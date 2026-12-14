@@ -30,16 +30,17 @@ function fmt(seg) {
 }
 
 /**
- * @param faixas { nome: ArrayBuffer (WAV) } já no tom escolhido
+ * @param faixas { nome: faixa lida por lerAudio() ou ArrayBuffer WAV } já no tom escolhido
  * @param volumes { nome: ganho } 0 = fora da mixagem da direita
  * @param palavras { palavra: Float32Array } guia falada (44,1 kHz mono)
- * @param op { separadas, click, guia, lr, contagem, pular, som, acento, subdivisao, titulo, tom }
+ * @param op { separadas, click, guia, lr, contagem (0, 1 ou 2 compassos), pular, som, acento, subdivisao, titulo, tom }
  * @returns [{ nome, blob, crc, tam }] arquivos para o ZIP (criarZip)
  */
 export function montarVS({ faixas, volumes, grade, partes, duracao, palavras, op }, aoAvisar = () => {}) {
   const taxa = 44100;
   const trechos = op.pular ? linhaTocada(partes, duracao) : [{ a: 0, b: duracao }];
-  const contagem = op.contagem ? gerarContagem(grade, op, op.guia || op.lr ? palavras : null, partes.find((p) => !p.pular)?.nome) : null;
+  const compassosContagem = op.contagem === true ? 1 : Number(op.contagem) || 0;
+  const contagem = compassosContagem ? gerarContagem(grade, op, op.guia || op.lr ? palavras : null, partes.find((p) => !p.pular)?.nome, taxa, compassosContagem) : null;
   const pre = contagem ? contagem.click.length : 0;
   const prefixar = (x) => {
     if (!pre) return x;
@@ -73,7 +74,7 @@ export function montarVS({ faixas, volumes, grade, partes, duracao, palavras, op
     const buf = faixas[nome];
     if (!buf) return;
     aoAvisar({ fase: 'faixa', nome, feito: i, total: ORDEM.length });
-    const fonte = wavInt16(buf);
+    const fonte = buf.pcm ? buf : wavInt16(buf); // faixa já lida (lerAudio) ou WAV
     const cortado = cortarInt16(fonte, trechos, pre, taxa);
     const c = fonte.canais;
     if (op.separadas) arquivos.push(entradaZip(`${numero()} ${NOMES[nome]}.wav`, [wavCabecalho(cortado.length / c, c, taxa), new Uint8Array(cortado.buffer)]));
@@ -110,7 +111,7 @@ export function montarVS({ faixas, volumes, grade, partes, duracao, palavras, op
     `${op.titulo}`,
     '',
     `BPM: ${grade.bpm}  ·  Compasso: ${grade.compasso}/4  ·  Tom: ${op.tom || '-'}`,
-    op.contagem ? `Começa com 1 compasso de contagem (${(pre / taxa).toFixed(2)} s).` : 'Sem contagem no início.',
+    contagem ? `Começa com ${compassosContagem} compasso${compassosContagem > 1 ? 's' : ''} de contagem (${(pre / taxa).toFixed(2)} s).` : 'Sem contagem no início.',
     op.pular && partes.some((p) => p.pular) ? 'Partes marcadas como "pular" foram cortadas.' : '',
     '',
     'Partes (tempo nos arquivos):',
