@@ -203,10 +203,13 @@ if (projeto.picosDetalhados) trilhas.atualizarPicos(projeto.picosDetalhados);
 else if (aoVivo.analisado()) {
   (async () => {
     const picos = {};
-    for (const n of ORDEM_FAIXAS) picos[n] = await calcularPicos(faixasBlob[n]);
-    receberPicos(picos);
-    salvar();
-  })().catch(() => { /* fica a onda resumida */ });
+    for (const n of ORDEM_FAIXAS) {
+      try { picos[n] = await calcularPicos(faixasBlob[n]); } catch { continue; /* esta fica com a onda resumida */ }
+      trilhas.atualizarPicos({ [n]: picos[n] });
+      render();
+    }
+    if (Object.keys(picos).length === ORDEM_FAIXAS.length) { projeto.picosDetalhados = picos; salvar(); }
+  })();
 }
 aoVivo.aoTerPicos(receberPicos);
 
@@ -264,7 +267,7 @@ function render() {
   const marcas = aoVivo.marcas();
   const cv = $('canvas-onda');
   // Arrastar volume ou posição também passa por aqui: só redesenha se a onda mudou mesmo.
-  const chave = JSON.stringify([cv.clientWidth, cv.clientHeight, devicePixelRatio, [...ativas], loop, marcas?.length, marcas?.[0], marcas?.[1]]);
+  const chave = JSON.stringify([cv.clientWidth, cv.clientHeight, devicePixelRatio, [...ativas], loop, marcas?.length, marcas?.[0], marcas?.at(-1)]);
   if (chave !== chaveOnda) { chaveOnda = chave; desenharOnda(cv, projeto.faixas, { ativas, loop, marcas }); }
   if (!$('trilhas').hidden) trilhas.desenhar({ loop, ativas, marcas });
   segundoMostrado = -1;

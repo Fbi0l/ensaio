@@ -56,6 +56,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
 - Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright), `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular), `python3 testes/teste-continuar.py` (separação interrompida continua idêntica), `python3 testes/teste-opus.py` (compactar: tamanho, sincronia, qualidade) e `python3 testes/teste-repertorio.py` (repertório, pedal, seguir sozinho) e `python3 testes/teste-fluxo-separar.py` (fluxo inteiro pela tela: escolher → recarregar no meio → Continuar → estúdio com faixas Opus). Os dois últimos usam o modelo de teste do worker (localStorage `ensaio-modelo-teste`=1 liga na tela; só testes)
 - Espectro da separação: `node testes/teste-espectro.mjs`
+- Grade de compassos acompanha o BPM: `python3 testes/teste-grade.py`
 - Antes de publicar: `node testes/teste-modulos.mjs` (carrega todos os módulos: pega nome repetido e import errado, que o `node --check` não pega)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
 - Privacidade e acessibilidade: `python3 testes/teste-acessibilidade.py` (nenhum terceiro nem cookie ao abrir; axe WCAG 2.2 AA nas páginas públicas e no app)

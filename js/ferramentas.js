@@ -1,11 +1,13 @@
 // Ponte entre a tela e o worker das ferramentas (análise, tom e VS),
 // mais a guia falada (palavras gravadas em /audio/guia/).
-let worker = null, proximo = 0;
+// Dois workers: o pesado (análise, tom, VS) e o do click/guia, que não pode esperar na fila.
+const workers = {};
+let proximo = 0;
 const pendentes = new Map();
 
-function obterWorker() {
-  if (worker) return worker;
-  worker = new Worker(new URL('./ferramentas.worker.js', import.meta.url), { type: 'module' });
+function obterWorker(fila) {
+  if (workers[fila]) return workers[fila];
+  const worker = workers[fila] = new Worker(new URL('./ferramentas.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (ev) => {
     const m = ev.data;
     const p = pendentes.get(m.id);
@@ -15,18 +17,17 @@ function obterWorker() {
     if (m.tipo === 'pronto') p.resolve(m.resultado); else p.reject(new Error(m.mensagem));
   };
   worker.onerror = (e) => {
-    for (const p of pendentes.values()) p.reject(new Error(e.message || 'Falha no processamento.'));
-    pendentes.clear();
-    worker = null;
+    for (const [id, p] of pendentes) if (p.fila === fila) { p.reject(new Error(e.message || 'Falha no processamento.')); pendentes.delete(id); }
+    delete workers[fila];
   };
   return worker;
 }
 
-function pedir(acao, dados, aoAvisar, transferir = []) {
+function pedir(acao, dados, aoAvisar, fila = 'pesado') {
   const id = ++proximo;
   return new Promise((resolve, reject) => {
-    pendentes.set(id, { resolve, reject, aoAvisar });
-    obterWorker().postMessage({ id, acao, dados }, transferir);
+    pendentes.set(id, { resolve, reject, aoAvisar, fila });
+    obterWorker(fila).postMessage({ id, acao, dados });
   });
 }
 
@@ -34,8 +35,8 @@ export const analisarMusica = (faixas, aoAvisar) => pedir('analisar', { faixas }
 export const transporFaixa = (blob, semitons) => pedir('transpor', { blob, semitons });
 export const montarVS = (dados, aoAvisar) => pedir('vs', dados, aoAvisar);
 export const calcularPicos = (blob) => pedir('picos', { blob });
-export const faixaDeClick = (dados) => pedir('click', dados);
-export const faixaDeGuia = (dados) => pedir('guia', dados);
+export const faixaDeClick = (dados) => pedir('click', dados, null, 'click');
+export const faixaDeGuia = (dados) => pedir('guia', dados, null, 'click');
 export const emWav = (blob) => pedir('wav', { blob });
 export const compactarFaixa = (blob) => pedir('compactar', { blob });
 

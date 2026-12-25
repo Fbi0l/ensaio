@@ -94,7 +94,7 @@ export function criarTrilhas(container, { ordem, nomes, picos, mixer }) {
     const dpr = window.devicePixelRatio || 1;
     let maior = 0;
     for (const p of Object.values(dados)) if (p) for (const v of p) if (v > maior) maior = v;
-    const chaveMarcas = marcas ? `${marcas.length}/${marcas[0]}/${marcas[1]}` : '';
+    const chaveMarcas = marcas ? `${marcas.length}/${marcas[0]}/${marcas.at(-1)}` : '';
     for (const l of linhas) {
       const c = mixer.canais.get(l.nome);
       l.mudo.setAttribute('aria-pressed', c.mudo);
