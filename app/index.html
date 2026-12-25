@@ -16,6 +16,19 @@
   <meta name="apple-mobile-web-app-title" content="Ensaio">
   <link rel="stylesheet" href="../css/vidro.css">
   <link rel="stylesheet" href="../css/app.css">
+  <!-- Baixa todos os módulos de uma vez (sem isto, um espera o outro). Conferido por testes/teste-pwa.mjs -->
+  <link rel="modulepreload" href="../js/biblioteca.js">
+  <link rel="modulepreload" href="../js/audio-util.js">
+  <link rel="modulepreload" href="../js/separacao-core.js">
+  <link rel="modulepreload" href="../js/separador.js">
+  <link rel="modulepreload" href="../js/config.js">
+  <link rel="modulepreload" href="../js/ferramentas.js">
+  <link rel="modulepreload" href="../js/armazenamento.js">
+  <link rel="modulepreload" href="../js/ui.js">
+  <link rel="modulepreload" href="../js/onda.js">
+  <link rel="modulepreload" href="../js/instalar.js">
+  <link rel="modulepreload" href="../js/limites.js">
+  <link rel="modulepreload" href="../js/repertorios.js">
 </head>
 <body>
   <div class="fundo" aria-hidden="true"><span></span></div>
@@ -40,7 +53,7 @@
       </div>
       <label class="botao principal grande" for="arquivo">Escolher música</label>
       <input class="sr" type="file" id="arquivo" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac">
-      <p class="suave" style="margin:0;font-size:.82rem">Use apenas músicas que você tem direito de usar. Na primeira vez o app baixa o modelo de IA (cerca de 140 a 285 MB), que fica guardado para as próximas. Ao usar, você concorda com os <a href="../termos.html">Termos de Uso</a> e a <a href="../privacidade.html">Política de Privacidade</a>.</p>
+      <p class="suave" style="margin:0;font-size:.82rem">Use apenas músicas que você tem direito de usar. Na primeira vez o app baixa o modelo de IA (cerca de 60 a 285 MB), que fica guardado para as próximas. Ao usar, você concorda com os <a href="../termos.html">Termos de Uso</a> e a <a href="../privacidade.html">Política de Privacidade</a>.</p>
     </section>
 
     <section class="processando vidro" id="processando" hidden aria-live="polite">

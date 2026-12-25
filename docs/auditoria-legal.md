@@ -5,7 +5,7 @@ Revisão técnica de referência (checklist de 38 itens, skill `auditoria-legal-
 
 Contexto que muda quase tudo: o Ensaio **não tem conta, servidor, banco, cobrança nem análise de uso**.
 O áudio, as faixas, os vídeos e os ajustes ficam no aparelho (IndexedDB/Cache Storage/localStorage).
-Terceiros acessados pelo navegador: GitHub Pages (site), jsDelivr (motor ONNX) e Hugging Face (modelo) — só dados técnicos (IP).
+Terceiros acessados pelo navegador: GitHub Pages (site), jsDelivr (motor ONNX) e Hugging Face (modelo, só em aparelhos com placa de vídeo compatível) — só dados técnicos (IP).
 
 Resumo: 18 OK · 2 Parcial · 1 Falta · 17 Não se aplica.
 

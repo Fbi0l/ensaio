@@ -1,21 +1,25 @@
 // Desenho da forma de onda colorida por faixa (biblioteca e estúdio).
 import { ORDEM_FAIXAS } from './ui.js';
 
-const cores = () => {
+let guardadas = null; // as cores do tema não mudam com o app aberto
+export const cores = () => {
+  if (guardadas) return guardadas;
   const s = getComputedStyle(document.documentElement);
-  return Object.fromEntries(ORDEM_FAIXAS.map((n) => [n, s.getPropertyValue(`--faixa-${n}`).trim()]));
+  const c = Object.fromEntries(ORDEM_FAIXAS.map((n) => [n, s.getPropertyValue(`--faixa-${n}`).trim()]));
+  if (c.voz) guardadas = c; // folha de estilo ainda não carregou: não guarda
+  return c;
 };
 
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {Object} faixas { nome: { picos: Float32Array } }
- * @param {{ ativas?: Set<string>, progresso?: number, loop?: {a:number,b:number}|null, marcas?: number[]|null }} [op]
+ * @param {{ ativas?: Set<string>, loop?: {a:number,b:number}|null, marcas?: number[]|null }} [op]
  */
 export function desenharOnda(canvas, faixas, op = {}) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   const g = canvas.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
@@ -51,14 +55,16 @@ export function desenharOnda(canvas, faixas, op = {}) {
   }
   g.globalCompositeOperation = 'source-over';
   g.globalAlpha = 1;
+}
 
-  if (op.progresso != null) {
-    const x = op.progresso * w;
-    g.fillStyle = 'rgba(18,11,5,.5)';
-    g.fillRect(x, 0, w - x, h);
-    g.fillStyle = '#fff';
-    g.shadowColor = '#ffd166'; g.shadowBlur = 10;
-    g.fillRect(x - 1, 0, 2, h);
-    g.shadowBlur = 0;
-  }
+/**
+ * Cursor da música sobre uma onda: escurece o que falta tocar e marca a posição.
+ * É um elemento que só desliza (transform), então a onda não é redesenhada a cada quadro.
+ */
+export function criarCursor(caixa) {
+  const el = document.createElement('i');
+  el.className = 'cursor';
+  el.setAttribute('aria-hidden', 'true');
+  caixa.append(el);
+  return (progresso) => { el.style.transform = `translateX(${(Math.min(1, Math.max(0, progresso || 0)) * 100).toFixed(3)}%)`; };
 }

@@ -21,6 +21,18 @@ conferir(!faltando.length, `todos os arquivos do app guardados para uso offline$
 const inexistentes = lista.filter((f) => !f.endsWith('/') && !existsSync(raiz + f));
 conferir(!inexistentes.length, `lista offline sem arquivos inexistentes${inexistentes.length ? `: ${inexistentes.join(', ')}` : ''}`);
 
+// Cada tela lista em modulepreload todos os módulos que usa (baixam juntos, sem um esperar o outro).
+const usados = (arq, vistos = new Set()) => {
+  for (const [, d] of readFileSync(`${raiz}js/${arq}`, 'utf8').matchAll(/^\s*import\s[^;]*?from\s+'\.\/([\w-]+\.js)'/gm)) if (!vistos.has(d)) { vistos.add(d); usados(d, vistos); }
+  return vistos;
+};
+for (const [pag, inicio] of [['app/index.html', 'biblioteca.js'], ['app/estudio.html', 'estudio.js']]) {
+  const tem = new Set([...readFileSync(raiz + pag, 'utf8').matchAll(/modulepreload" href="\.\.\/js\/([\w-]+\.js)"/g)].map((m) => m[1]));
+  const quer = new Set([inicio, ...usados(inicio)]);
+  const dif = [...[...quer].filter((m) => !tem.has(m)).map((m) => `falta ${m}`), ...[...tem].filter((m) => !quer.has(m)).map((m) => `sobra ${m}`)];
+  conferir(!dif.length, `${pag} pré-carrega os módulos certos${dif.length ? `: ${dif.join(', ')}` : ''}`);
+}
+
 const man = JSON.parse(readFileSync(raiz + 'manifest.webmanifest', 'utf8'));
 for (const k of ['id', 'name', 'short_name', 'start_url', 'display', 'icons']) conferir(man[k], `manifesto tem "${k}"`);
 for (const img of [...man.icons, ...(man.screenshots || [])]) {

@@ -41,10 +41,14 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 /* Estúdio */
 .transporte { padding: 16px 18px; display: grid; gap: 12px; }
 @media (min-width: 900px) and (min-height: 700px) {
-  body[data-aba="mixer"] .transporte { position: sticky; top: 92px; z-index: 10; }
+  body[data-aba="mixer"] .transporte { position: sticky; top: 92px; z-index: 10;
+    -webkit-backdrop-filter: blur(var(--vidro-blur)); backdrop-filter: blur(var(--vidro-blur)); }
 }
 .onda { position: relative; height: 84px; border-radius: var(--raio-p); overflow: hidden; cursor: pointer; background: rgb(14 8 2 / .5); touch-action: none; }
 .onda canvas { width: 100%; height: 100%; display: block; }
+/* Cursor da música: escurece o que falta tocar e desliza por cima da onda (js/onda.js) */
+.cursor { position: absolute; inset: 0; pointer-events: none; background: rgb(18 11 5 / .48);
+  box-shadow: -1px 0 0 1px #fff, 0 0 10px 1px var(--cor-neon); clip-path: inset(0 0 0 -8px); will-change: transform; }
 .controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tempo { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 92px; }
 .botao.tocar { width: 58px; height: 58px; min-height: 58px; padding: 0; border-radius: 50%; }
@@ -165,7 +169,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
   color: var(--cor-texto-suave); font: 700 .72rem var(--fonte); cursor: pointer; padding: 0; }
 .trilha .mini[data-mudo][aria-pressed="true"] { background: rgb(255 107 129 / .3); color: #fff; border-color: var(--cor-perigo); }
 .trilha .mini[data-solo][aria-pressed="true"] { background: color-mix(in srgb, var(--cor-destaque) 45%, transparent); color: #fff; border-color: var(--cor-destaque); }
-.trilha-onda { height: 44px; border-radius: 10px; overflow: hidden; background: rgb(14 8 2 / .5); cursor: pointer; touch-action: none; }
+.trilha-onda { position: relative; height: 44px; border-radius: 10px; overflow: hidden; background: rgb(14 8 2 / .5); cursor: pointer; touch-action: none; }
 .trilha-onda canvas { width: 100%; height: 100%; display: block; }
 .trilha.inativo .trilha-nome { opacity: .5; }
 /* A barra de partes e a onda geral ficam alinhadas com as ondas das linhas */

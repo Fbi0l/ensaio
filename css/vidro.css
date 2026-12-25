@@ -46,29 +46,31 @@ body {
   overflow-x: hidden;
 }
 
-/* Fundo com profundidade: manchas desfocadas que se movem devagar */
+/* Fundo com profundidade: manchas de luz paradas, em degradê. Antes eram círculos com
+   blur(80px) em movimento: a tela inteira (e todo vidro por cima) era refeita sem parar,
+   mesmo sem ninguém mexer, e caía para ~15 quadros por segundo. */
 .fundo {
   position: fixed; inset: 0; z-index: -1; overflow: hidden;
-  background: radial-gradient(120% 80% at 10% 0%, var(--cor-fundo-2), var(--cor-fundo) 60%);
+  background:
+    radial-gradient(circle 31vmax at 11vmax 13vmax, rgb(194 65 12 / .55) 45%, rgb(194 65 12 / .27) 72%, transparent),
+    radial-gradient(circle 27vmax at calc(100% - 9vmax) calc(100% - 7vmax), rgb(180 83 9 / .55) 42%, rgb(180 83 9 / .27) 70%, transparent),
+    radial-gradient(circle 22vmax at calc(45% + 14vmax) calc(40% + 14vmax), rgb(124 45 18 / .35) 35%, rgb(124 45 18 / .17) 64%, transparent),
+    radial-gradient(120% 80% at 10% 0%, var(--cor-fundo-2), var(--cor-fundo) 60%);
 }
-.fundo::before, .fundo::after, .fundo span {
-  content: ""; position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.55;
-  animation: flutuar 26s ease-in-out infinite alternate;
-}
-.fundo::before { width: 46vmax; height: 46vmax; left: -12vmax; top: -10vmax; background: #c2410c; }
-.fundo::after { width: 38vmax; height: 38vmax; right: -10vmax; bottom: -12vmax; background: #b45309; animation-delay: -9s; }
-.fundo span { width: 28vmax; height: 28vmax; left: 45%; top: 40%; background: #7c2d12; opacity: 0.35; animation-delay: -17s; }
-@keyframes flutuar { to { transform: translate3d(6vmax, 4vmax, 0) scale(1.1); } }
 
 .vidro {
   background: var(--vidro-bg);
-  -webkit-backdrop-filter: blur(var(--vidro-blur)) saturate(140%);
-  backdrop-filter: blur(var(--vidro-blur)) saturate(140%);
   border: 1px solid var(--vidro-borda);
   border-radius: var(--raio);
   box-shadow: var(--vidro-brilho), var(--sombra);
 }
 .vidro-forte { background: var(--vidro-bg-forte); --vidro-blur: 28px; }
+/* O desfoque só aparece onde passa conteúdo por baixo (barra do topo, avisos, diálogo e o
+   transporte quando fica preso). Nos outros cartões o fundo já é liso: custava e não se via. */
+.topo.vidro, .aviso.vidro, .dialogo.vidro {
+  -webkit-backdrop-filter: blur(var(--vidro-blur)) saturate(140%);
+  backdrop-filter: blur(var(--vidro-blur)) saturate(140%);
+}
 
 a { color: var(--cor-neon); }
 :focus-visible { outline: 3px solid var(--cor-neon); outline-offset: 3px; border-radius: 8px; }
@@ -111,7 +113,6 @@ a { color: var(--cor-neon); }
 .abas {
   position: relative; display: inline-flex; padding: 5px; gap: 2px;
   border-radius: 999px; background: var(--vidro-bg); border: 1px solid var(--vidro-borda);
-  -webkit-backdrop-filter: blur(var(--vidro-blur)); backdrop-filter: blur(var(--vidro-blur));
 }
 .abas button {
   position: relative; z-index: 1; min-height: 40px; padding: .45rem 1rem; border: 0; border-radius: 999px;
@@ -147,7 +148,8 @@ a { color: var(--cor-neon); }
   .revelar { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .vidro, .abas, .botao { background: var(--cor-superficie); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .vidro, .abas, .botao { background: var(--cor-superficie); }
+  .vidro.vidro { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .vidro, .abas { background: var(--cor-superficie); }
