@@ -7,6 +7,8 @@ export const CONFIG = {
   // Processador (WASM): o mesmo modelo enxugado (62 MB; ver testes/modelo/gerar-modelo.py), servido
   // pelo próprio site. O espectro é feito em js/espectro.js. Modelo novo → nome novo (fica guardado).
   MODELO_WASM: new URL('../modelo/htdemucs-6s-v1.onnx', import.meta.url).href,
+  // O GitHub Pages compacta no envio e informa o tamanho compactado: o progresso usa este.
+  BYTES_WASM: 61601023,
   // Versões antigas que ficaram guardadas no aparelho: apagadas quando a nova abre.
   MODELOS_ANTIGOS: ['https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx'],
 
