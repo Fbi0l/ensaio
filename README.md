@@ -9,7 +9,7 @@ No terminal, dentro desta pasta:
 python3 testes/servidor.py .
 ```
 
-Abra http://127.0.0.1:8765 no Chrome ou Edge. Na primeira música o app baixa o modelo de IA (136 a 285 MB), que fica guardado para as próximas.
+Abra http://127.0.0.1:8765 no Chrome ou Edge. Na primeira música o app baixa o modelo de IA (62 a 285 MB), que fica guardado para as próximas.
 
 > Abrir o `index.html` com dois cliques não funciona: o navegador bloqueia módulos e câmera em `file://`.
 

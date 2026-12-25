@@ -3,7 +3,7 @@
 // Sem dependências de tela: roda no worker e nos testes em Node.
 import { wavInt16, wavCabecalho, wavBytes } from './dsp.js';
 import { gerarClick, gerarGuia, gerarContagem, linhaTocada, cortar } from './click-core.js';
-import { NOMES_PARTES } from './analise-core.js';
+import { NOMES_PARTES, nomeCompasso } from './analise-core.js';
 import { entradaZip } from './zip.js';
 
 const NOMES = { voz: 'Voz', guitarra: 'Guitarra', baixo: 'Baixo', bateria: 'Bateria', piano: 'Piano', outros: 'Outros' };
@@ -110,7 +110,7 @@ export function montarVS({ faixas, volumes, grade, partes, duracao, palavras, op
   const linhas = [
     `${op.titulo}`,
     '',
-    `BPM: ${grade.bpm}  ·  Compasso: ${grade.compasso}/4  ·  Tom: ${op.tom || '-'}`,
+    `BPM: ${grade.bpm}  ·  Compasso: ${nomeCompasso(grade.compasso)}  ·  Tom: ${op.tom || '-'}`,
     contagem ? `Começa com ${compassosContagem} compasso${compassosContagem > 1 ? 's' : ''} de contagem (${(pre / taxa).toFixed(2)} s).` : 'Sem contagem no início.',
     op.pular && partes.some((p) => p.pular) ? 'Partes marcadas como "pular" foram cortadas.' : '',
     '',

@@ -5,6 +5,9 @@
 
 const TOLERANCIA_SYNC = 0.06; // segundos de diferença aceitos entre faixas
 const TOLERANCIA_RETORNO = 0.025; // click e guia precisam de sincronia mais justa
+const CONFERIR_SYNC = 250;   // ms entre conferências (a cada quadro era trabalho à toa)
+const ESPERA_AJUSTE = 1000;  // ms sem mexer de novo numa faixa recém-ajustada: em aparelho lento,
+                             // reposicionar sem parar engasgava o som em vez de acertar
 
 export class Mixer {
   /** @param retorno nomes dos canais de retorno (só no fone, fora do solo e do vídeo) */
@@ -24,6 +27,8 @@ export class Mixer {
     this.velocidade = 1;
     this.tocando = false;
     this.ouvintes = new Set();
+    this.ouvintesPosicao = new Set();
+    this._ultimaConferencia = 0;
     this.urls = [];
 
     for (const [nome, blob] of Object.entries(faixas)) this._criarCanal(nome, blob, retorno.includes(nome));
@@ -92,8 +97,12 @@ export class Mixer {
   get duracao() { return this.lider.duration || 0; }
   get tempo() { return this.lider.currentTime || 0; }
 
+  /** Algo mudou (tocar, pausar, mudo, loop, posição pedida pela pessoa…). */
   aoMudar(fn) { this.ouvintes.add(fn); return () => this.ouvintes.delete(fn); }
-  _avisar() { for (const fn of this.ouvintes) fn(this); }
+  /** Só a música andou: chamado a cada quadro enquanto toca. Manter leve. */
+  aoAndar(fn) { this.ouvintesPosicao.add(fn); return () => this.ouvintesPosicao.delete(fn); }
+  _avisar() { for (const fn of this.ouvintes) fn(this); this._andou(); }
+  _andou() { for (const fn of this.ouvintesPosicao) fn(this); }
 
   /** Espera todas as faixas abrirem. Se uma falhar ao abrir (o WebKit às vezes falha
    *  à toa e acerta na tentativa seguinte), tenta de novo antes de desistir. */
@@ -211,14 +220,20 @@ export class Mixer {
       this.irPara(this.loop.a);
     } else if (pulo && !(this.loop.ativo && pulo.a < this.loop.b && pulo.b > this.loop.a)) {
       this.irPara(pulo.b);
-    } else {
-      for (const c of this.canais.values()) {
-        if (c.vazio || c.el === this.lider) continue;
-        if (Math.abs(c.el.currentTime - t) > (c.retorno ? TOLERANCIA_RETORNO : TOLERANCIA_SYNC)) c.el.currentTime = t;
-      }
-    }
-    this._avisar();
+    } else this._conferirSync();
+    this._andou();
     requestAnimationFrame(this._loopVisual);
+  }
+
+  _conferirSync() {
+    const agora = performance.now();
+    if (agora - this._ultimaConferencia < CONFERIR_SYNC) return;
+    this._ultimaConferencia = agora;
+    for (const c of this.canais.values()) {
+      if (c.vazio || c.el === this.lider || c.el.seeking || agora - (c.ajustadoEm || 0) < ESPERA_AJUSTE) continue;
+      const t = this.tempo;
+      if (Math.abs(c.el.currentTime - t) > (c.retorno ? TOLERANCIA_RETORNO : TOLERANCIA_SYNC)) { c.el.currentTime = t; c.ajustadoEm = agora; }
+    }
   }
 
   destruir() {

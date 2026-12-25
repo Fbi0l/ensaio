@@ -204,6 +204,9 @@ export function detectarTom(quadros, graves = []) {
   return { tonica: melhor.tonica, menor: melhor.menor, nome: nomeTom(melhor.tonica, melhor.menor) };
 }
 
+/** "4/4", "3/4"… e 6 tempos como "6/8". */
+export const nomeCompasso = (c) => (c === 6 ? '6/8' : `${c}/4`);
+
 export function nomeTom(tonica, menor, semitons = 0) {
   const t = (((tonica + semitons) % 12) + 12) % 12;
   if (menor) return `${['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'][t]}m`;

@@ -33,7 +33,9 @@ function pedir(acao, dados, aoAvisar, transferir = []) {
 export const analisarMusica = (faixas, aoAvisar) => pedir('analisar', { faixas }, aoAvisar);
 export const transporFaixa = (blob, semitons) => pedir('transpor', { blob, semitons });
 export const montarVS = (dados, aoAvisar) => pedir('vs', dados, aoAvisar);
-export const calcularPicos = (blob, colunas) => pedir('picos', { blob, colunas });
+export const calcularPicos = (blob) => pedir('picos', { blob });
+export const faixaDeClick = (dados) => pedir('click', dados);
+export const faixaDeGuia = (dados) => pedir('guia', dados);
 export const emWav = (blob) => pedir('wav', { blob });
 export const compactarFaixa = (blob) => pedir('compactar', { blob });
 

@@ -6,8 +6,8 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 ## Stack
 - Front-end: HTML, CSS e JavaScript puro em módulos ES (sem framework, sem build).
 - IA: modelo Demucs `htdemucs_6s` em ONNX (MIT, Meta), rodando com `onnxruntime-web` 1.31.1 (CDN jsDelivr) num Web Worker. WebGPU primeiro; se falhar, WASM (processador).
-  - WebGPU: `kramp/htdemucs-6s-webgpu-onnx` (285 MB). WASM: `StemSplitio/htdemucs-6s-onnx` fp16 (136 MB). URLs em `js/config.js`.
-  - Contrato: entrada `mix [1,2,343980]` (7,8 s, 44,1 kHz) → saída `stems [1,6,2,343980]` na ordem bateria, baixo, outros, voz, guitarra, piano.
+  - WebGPU: `kramp/htdemucs-6s-webgpu-onnx` (285 MB). WASM: `/modelo/htdemucs-6s-v1.onnx` (62 MB, no próprio site), feito do `StemSplitio/htdemucs-6s-onnx` fp16 por `testes/modelo/gerar-modelo.py`. URLs em `js/config.js`.
+  - Contrato: entrada `mix [1,2,343980]` (7,8 s, 44,1 kHz) → saída `stems [1,6,2,343980]` (WebGPU). No WASM: entram `mix` + `spec [1,2,2,2048,336]`, saem `tempo` + `freq`, e `js/espectro.js` faz a ida e a volta. Ordem bateria, baixo, outros, voz, guitarra, piano.
 - Sem back-end e sem login (decisão do Fabio, 09/12/2026). Áudio e vídeo ficam no IndexedDB do aparelho.
 - No ar em https://fbi0l.github.io/ensaio/ (GitHub Pages, ramo `main`, pasta raiz). Cloudflare Pages seria mais rápido (lê `_headers`: COOP/COEP liberam várias threads no WASM) — issue #7.
 
@@ -19,6 +19,8 @@ App grátis e sem cadastro para músicos estudarem e tocarem ao vivo (moldes do 
 /css/vidro.css        tema (variáveis) e componentes de vidro
 /css/app.css          layout das telas
 /js/config.js         URLs dos modelos e versão do onnxruntime-web
+/modelo/              modelo de IA do WASM + licença
+/js/espectro.js       STFT/ISTFT por FFT (fora do modelo: era 25% do tempo e 134 MB de tabelas)
 /js/separacao-core.js fatiamento + overlap-add (usado no worker e nos testes em Node)
 /js/separador.worker.js  baixa/guarda o modelo (Cache Storage) e roda a separação
 /js/separador.js      ponte tela ↔ worker; gera WAV 16 bits por faixa
@@ -53,6 +55,7 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Rodar localmente com os cabeçalhos certos: `python3 testes/servidor.py .` e abrir http://127.0.0.1:8765
 - Testes em Node (música sintética): `node testes/teste-analise.mjs`, `node testes/teste-transpor.mjs`, `node testes/teste-vs.mjs` (precisa de ffmpeg)
 - Teste no navegador: com o servidor rodando, `python3 testes/teste-navegador.py` (Playwright), `python3 testes/teste-botao-tocar.py` (toques no centro do play, PC e celular), `python3 testes/teste-continuar.py` (separação interrompida continua idêntica), `python3 testes/teste-opus.py` (compactar: tamanho, sincronia, qualidade) e `python3 testes/teste-repertorio.py` (repertório, pedal, seguir sozinho) e `python3 testes/teste-fluxo-separar.py` (fluxo inteiro pela tela: escolher → recarregar no meio → Continuar → estúdio com faixas Opus). Os dois últimos usam o modelo de teste do worker (localStorage `ensaio-modelo-teste`=1 liga na tela; só testes)
+- Espectro da separação: `node testes/teste-espectro.mjs`
 - Antes de publicar: `node testes/teste-modulos.mjs` (carrega todos os módulos: pega nome repetido e import errado, que o `node --check` não pega)
 - App instalável: `node testes/teste-pwa.mjs` (lista offline do sw.js, manifesto, ícones) e `python3 testes/teste-instalavel.py` (SW, isolamento, offline, botão; regenera imagens/tela-*.png)
 - Privacidade e acessibilidade: `python3 testes/teste-acessibilidade.py` (nenhum terceiro nem cookie ao abrir; axe WCAG 2.2 AA nas páginas públicas e no app)
@@ -60,7 +63,10 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Publicar: `git push` no `main` (o GitHub Pages atualiza sozinho em ~1 min). **Pode publicar direto, sem perguntar**, depois de testar (decisão do Fabio, 14/12/2026).
 
 ## Cuidados
-- O modelo WASM precisa de `graphOptimizationLevel: 'disabled'`; com otimização ele passa de 6 GB de memória ao carregar.
+- O modelo WASM já vem otimizado: `graphOptimizationLevel: 'disabled'` abre em segundos. `executionMode: 'parallel'` é pela memória (sem ele o motor passa de 1,3 para 2,7 GB). Modelo novo → arquivo com nome novo, e a URL velha em `MODELOS_ANTIGOS`. Conferir com `node testes/modelo/comparar.mjs original.onnx`.
+- Tela leve: nada animado atrás de vidro e nada de `filter: blur` em área grande; `backdrop-filter` só onde passa conteúdo por baixo (topo, avisos, diálogo, transporte preso). No mixer, `aoMudar` = algo mudou (pode desenhar); `aoAndar` = a cada quadro (só tempo e cursor por `transform`). Não redesenhar canvas a cada quadro.
+- Onda detalhada (`projeto.picosDetalhados`) sai da análise e fica guardada: não descompactar as 6 faixas a cada abertura. Click e guia são gerados no worker.
+- Import novo em js/ → atualizar os `modulepreload` da tela (teste-pwa.mjs avisa).
 - Botões: nunca trocar o innerHTML de um botão a cada quadro (o toque no ícone se perde); `.botao svg` tem `pointer-events:none`. A tela não pode pular ao carregar: `.partes` e `.trilhas` reservam espaço vazio. `mixer._vez`: o último tocar/pausar da pessoa sempre vale.
 - `[hidden]` tem `display:none !important` em `vidro.css` porque `.botao` e seções com `display` próprio ignoravam o atributo.
 - Velocidade usa `preservesPitch` do navegador. Tom: processado no worker para as 5 faixas melódicas (cerca de 10 ms por segundo de áudio por faixa), guardando em memória só o original e o tom atual; a bateria fica como está.
@@ -79,8 +85,8 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 - Pedal Bluetooth de virar página = teclado. Padrão: Espaço tocar/pausar, PageDown/PageUp parte, ] e [ música. A tecla do pedal não age quando o foco está num campo; Espaço/Enter num botão continuam sendo do botão. Apagar uma música tira ela dos repertórios.
 - Contagem: 0, 1 ou 2 compassos (padrão 1) no tocar e na VS; 2 compassos = "um… dois…" + contagem completa. Ajuste antigo sim/não vira 1.
 - Safari/WebKit (testado com Playwright webkit, 14/12/2026; `NAVEGADOR=webkit python3 testes/teste-….py`): não tem COEP credentialless (não recarrega para isolar; WASM com 1 thread), não tem WebGPU no Linux de teste, janela privada não guarda Blob no IndexedDB (erro null → mensagem clara em armazenamento.js), não deixa página recém-aberta tocar sozinha ("Seguir sozinho" abre a próxima e a pessoa toca no ▶). O WebKit de teste (Linux/GStreamer) às vezes falha ao abrir um <audio> e acerta na 2ª vez: `mixer.pronto()` tenta de novo e, se desistir, mostra o erro em vez de travar. Tocar até o fim nele é instável: conferir no iPhone de verdade.
-- Velocidade (medida no PC do Fabio, 12 núcleos/8 GB, Chrome, 14/12/2026, `testes/medir-separacao.html` publicado em /ensaio/testes/): abrir o modelo WASM leva ~75 s; cada trecho de 7,8 s leva ~25 s com 8 threads (o atual), ~31 s com 6 e ~35 s com 12. Não subir as threads. Otimização 'basic' não foi medida (risco de passar de 6 GB num PC de 8 GB).
-- Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo (Hugging Face) não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
+- Velocidade (medida no PC do Fabio, 12 núcleos/8 GB, Chrome, 14/12/2026, `testes/medir-separacao.html` publicado em /ensaio/testes/): com o modelo ANTIGO, abrir levava ~75 s; cada trecho de 7,8 s levava ~25 s com 8 threads (o atual), ~31 s com 6 e ~35 s com 12. Não subir as threads. Modelo novo, medido em 24/12/2026 só no ambiente de teste (2 núcleos): abrir 14,8 → 0,5 s; trecho 11 → 7,7 s. Falta medir no PC do Fabio.
+- Rede: o worker desiste em 60 s se o motor (jsDelivr) ou o modelo não começarem a baixar e mostra aviso; nunca deixar a tela presa em "Lendo o arquivo…".
 - Testes no navegador daqui: usar `reduced_motion='reduce'` (o fundo animado com blur trava a CPU sem GPU) e servir o modelo pelo servidor local (o `route.fulfill` de 136 MB é lentíssimo).
 
 ## Textos legais
@@ -90,5 +96,8 @@ Paleta Âmbar no escuro (`--cor-fundo #120b05`, `--cor-superficie #2b1a0b`, `--c
 ## Não fazer
 - Não enviar áudio do usuário para servidor sem decisão explícita (custo e LGPD).
 - Não indexar `/app/`.
+
+## Revisões
+- 24/12/2026 (commit base 7106951, revisão geral com foco em peso): tela parada 13 → 60 quadros/s e tocando 12 → 38 (sem placa de vídeo); separação mais rápida e download 136 → 62 MB; compasso 6 aparecia como 6/4.
 
 Pendências e melhorias: ver as Issues abertas no GitHub.

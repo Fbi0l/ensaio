@@ -1,3 +1,5 @@
 node_modules/
 *.onnx
+!modelo/*.onnx
+__pycache__/
 .DS_Store

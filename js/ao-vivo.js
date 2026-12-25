@@ -1,10 +1,9 @@
 // Recursos de "ao vivo" no estúdio: análise (BPM, compasso, tom, partes),
 // click e guia falada como canais do mixer, contagem antes de tocar,
 // mudança de tom, editor de partes e exportação da VS (.zip).
-import { NOMES_PARTES, nomeTom, numerarPartes, compassos } from './analise-core.js';
-import { SONS_CLICK, gerarClick, gerarGuia, gerarContagem } from './click-core.js';
-import { wavBytes } from './dsp.js';
-import { analisarMusica, transporFaixa, montarVS, carregarPalavras, VOZES_GUIA } from './ferramentas.js';
+import { NOMES_PARTES, nomeCompasso, nomeTom, numerarPartes, compassos } from './analise-core.js';
+import { SONS_CLICK, gerarContagem } from './click-core.js';
+import { analisarMusica, transporFaixa, montarVS, faixaDeClick, faixaDeGuia, carregarPalavras, VOZES_GUIA } from './ferramentas.js';
 import { formatarTempo } from './audio-util.js';
 import { avisar, icone, escapar, baixarArquivo, nomeArquivo } from './ui.js';
 
@@ -27,6 +26,8 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
   const blobsAtuais = { ...faixasBlob };
   const cacheTom = new Map([[0, { ...faixasBlob }]]);
 
+  let entregarPicos = (p) => { projeto.picosDetalhados = p; };
+
   // ---------- Estado de análise ----------
   function status(texto, pct = null) {
     $('analise-status').hidden = !texto;
@@ -41,15 +42,16 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
     const pesos = { andamento: 55, tom: 70, compasso: 80, partes: 90 };
     status('Analisando a música…', 2);
     try {
-      const r = await analisarMusica(faixasBlob, (m) => {
+      const { analise: r, picos } = await analisarMusica(faixasBlob, (m) => {
         if (m.fase === 'lendo') status(fases.lendo, 2 + (m.feito / m.total) * 45);
         else if (fases[m.fase]) status(fases[m.fase], pesos[m.fase]);
       });
       analise = { ...r, versao: VERSAO_ANALISE };
       projeto.analise = analise;
+      entregarPicos(picos);
       salvar();
       status('');
-      avisar(`Análise pronta: ${analise.bpm} BPM, ${analise.compasso}/4, tom ${analise.tom.nome}.`, 'ok');
+      avisar(`Análise pronta: ${analise.bpm} BPM, ${nomeCompasso(analise.compasso)}, tom ${analise.tom.nome}.`, 'ok');
     } catch (e) {
       status(`Não consegui analisar: ${e.message}. Ajuste o BPM à mão.`);
       analise = { versao: VERSAO_ANALISE, bpm: 120, compasso: 4, primeiroTempo: 0, tom: { tonica: 0, menor: false, nome: '?' }, partes: [{ inicio: 0, nome: 'intro', numero: null, pular: false }] };
@@ -60,19 +62,21 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
   }
 
   // ---------- Click e guia nos canais do mixer ----------
-  let timerRetorno = null;
+  let timerRetorno = null, vezRetorno = 0;
   function atualizarRetorno() {
     clearTimeout(timerRetorno);
     timerRetorno = setTimeout(async () => {
       if (!analise) return;
       const dur = duracao();
-      const click = gerarClick(grade(), dur, aj, TAXA);
-      const mapa = { click: new Blob([wavBytes([click], TAXA)], { type: 'audio/wav' }) };
+      const vez = ++vezRetorno;
+      const mapa = {};
       try {
+        const op = { som: aj.som, acento: aj.acento, subdivisao: aj.subdivisao };
+        mapa.click = await faixaDeClick({ grade: grade(), duracao: dur, op, taxa: TAXA });
         const palavras = await carregarPalavras(aj.voz);
-        mapa.guia = new Blob([wavBytes([gerarGuia(grade(), dur, analise.partes, palavras, TAXA)], TAXA)], { type: 'audio/wav' });
+        mapa.guia = await faixaDeGuia({ grade: grade(), duracao: dur, partes: analise.partes, palavras, taxa: TAXA });
       } catch (e) { avisar(e.message, 'erro'); }
-      await mixer.trocar(mapa);
+      if (vez === vezRetorno) await mixer.trocar(mapa); // mudou de novo no meio: vale o último
     }, 250);
   }
 
@@ -278,7 +282,7 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
     if (!analise) return;
     $('bpm').value = analise.bpm;
     $('compasso').value = analise.compasso;
-    $('info-grade').textContent = `${analise.bpm} BPM · ${analise.compasso}/4`;
+    $('info-grade').textContent = `${analise.bpm} BPM · ${nomeCompasso(analise.compasso)}`;
   }
   $('bpm').addEventListener('change', (e) => {
     const v = Number(e.target.value);
@@ -368,7 +372,8 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
     partesMudaram();
     $('aba-vs').classList.toggle('sem-analise', !analise);
   }
-  mixer.aoMudar(() => { marcarAtual(); $('tocar').classList.toggle('contando', !!contando); });
+  mixer.aoMudar(() => $('tocar').classList.toggle('contando', !!contando));
+  mixer.aoAndar(marcarAtual);
   window.addEventListener('resize', desenharBarra);
 
   if (analise) tudoMudou(); else { preencherTom(); analisar(); }
@@ -397,6 +402,9 @@ export function iniciarAoVivo({ projeto, mixer, faixasBlob, salvar }) {
     tocarOuPausar,
     irParaParte,
     contando: () => !!contando,
+    analisado: () => !!analise,
+    /** A análise abre as 6 faixas e já devolve a onda detalhada de cada uma. */
+    aoTerPicos: (fn) => { entregarPicos = fn; },
     /** Posições (0–1) dos começos de compasso para desenhar a grade na onda. */
     marcas: () => {
       if (!analise) return null;

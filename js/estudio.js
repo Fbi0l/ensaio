@@ -4,7 +4,7 @@ import * as db from './armazenamento.js';
 import { Mixer } from './mixer.js';
 import { Gravador, abrirCamera, fecharCamera, listarDispositivos, extensao } from './gravador.js';
 import { formatarTempo } from './audio-util.js';
-import { desenharOnda } from './onda.js';
+import { desenharOnda, criarCursor } from './onda.js';
 import { avisar, abas, icone, escapar, baixarArquivo, nomeArquivo, NOMES_FAIXAS, ORDEM_FAIXAS } from './ui.js';
 import { iniciarAoVivo } from './ao-vivo.js';
 import { registrar } from './instalar.js';
@@ -192,17 +192,50 @@ const verTrilhas = (mostrar) => {
   render();
 };
 $('ver-trilhas').addEventListener('click', () => verTrilhas($('trilhas').hidden));
-// Onda detalhada (muito mais pontos) calculada no worker, sem travar a tela.
-(async () => {
-  for (const n of ORDEM_FAIXAS) {
-    try { trilhas.atualizarPicos({ [n]: await calcularPicos(faixasBlob[n], 3000) }); render(); } catch { /* fica a onda resumida */ }
-  }
-})();
+// Onda detalhada (muito mais pontos): vem da análise ou é calculada no worker uma vez só
+// e fica guardada. Refazer a cada abertura descompactava as 6 faixas de novo.
+function receberPicos(picos) {
+  projeto.picosDetalhados = picos;
+  trilhas.atualizarPicos(picos);
+  render();
+}
+if (projeto.picosDetalhados) trilhas.atualizarPicos(projeto.picosDetalhados);
+else if (aoVivo.analisado()) {
+  (async () => {
+    const picos = {};
+    for (const n of ORDEM_FAIXAS) picos[n] = await calcularPicos(faixasBlob[n]);
+    receberPicos(picos);
+    salvar();
+  })().catch(() => { /* fica a onda resumida */ });
+}
+aoVivo.aoTerPicos(receberPicos);
 
-function render() {
+const cartoes = new Map([...mixer.canais.keys()].map((n) => {
+  const el = document.querySelector(`.canal[data-faixa="${n}"]`);
+  return [n, { el, mudo: el.querySelector('[data-mudo]'), solo: el.querySelector('[data-solo]') }];
+}));
+const cursorOnda = criarCursor(onda);
+
+/** A cada quadro enquanto toca: só o tempo e os cursores (nada de redesenhar ondas). */
+let segundoMostrado = -1;
+function andar() {
   const dur = mixer.duracao || projeto.duracao;
   const t = mixer.tempo;
+  const progresso = dur ? t / dur : 0;
+  cursorOnda(progresso);
+  if (!$('trilhas').hidden) trilhas.posicionar(progresso);
+  const seg = Math.floor(t);
+  if (seg === segundoMostrado) return;
+  segundoMostrado = seg;
   $('tempo').textContent = `${formatarTempo(t)} / ${formatarTempo(dur)}`;
+  onda.setAttribute('aria-valuenow', Math.round(progresso * 100));
+  onda.setAttribute('aria-valuetext', formatarTempo(t));
+}
+
+/** Quando algo muda (tocar, mudo, loop, tamanho da tela…): botões e ondas. */
+let chaveOnda = '';
+function render() {
+  const dur = mixer.duracao || projeto.duracao;
   const tocar = $('tocar');
   const emCurso = mixer.tocando || aoVivo.contando();
   // Só troca o ícone quando o estado muda: trocar a cada quadro apagava o símbolo
@@ -213,8 +246,6 @@ function render() {
     tocar.innerHTML = icone(estado);
     tocar.setAttribute('aria-label', emCurso ? 'Pausar' : 'Tocar');
   }
-  onda.setAttribute('aria-valuenow', Math.round((t / dur) * 100));
-  onda.setAttribute('aria-valuetext', formatarTempo(t));
   $('loop').setAttribute('aria-pressed', mixer.loop.ativo);
   $('loop').classList.toggle('ligado', mixer.loop.ativo);
   $('marcar-a').classList.toggle('ligado', pontoA != null);
@@ -223,18 +254,24 @@ function render() {
   for (const [n, c] of mixer.canais) {
     const ativa = mixer.ativo(c);
     if (ativa) ativas.add(n);
-    const el = document.querySelector(`[data-faixa="${n}"]`);
-    el.classList.toggle('inativo', !ativa);
-    el.querySelector('[data-mudo]').setAttribute('aria-pressed', c.mudo);
-    el.querySelector('[data-solo]')?.setAttribute('aria-pressed', c.solo);
+    const cartao = cartoes.get(n);
+    cartao.el.classList.toggle('inativo', !ativa);
+    cartao.mudo.setAttribute('aria-pressed', c.mudo);
+    cartao.solo?.setAttribute('aria-pressed', c.solo);
   }
   const loop = mixer.loop.ativo ? { a: mixer.loop.a / dur, b: mixer.loop.b / dur }
     : (pontoA != null ? { a: pontoA / dur, b: pontoA / dur + 0.002 } : null);
   const marcas = aoVivo.marcas();
-  desenharOnda($('canvas-onda'), projeto.faixas, { ativas, progresso: t / dur, loop, marcas });
-  if (!$('trilhas').hidden) trilhas.desenhar({ progresso: t / dur, loop, ativas, marcas });
+  const cv = $('canvas-onda');
+  // Arrastar volume ou posição também passa por aqui: só redesenha se a onda mudou mesmo.
+  const chave = JSON.stringify([cv.clientWidth, cv.clientHeight, devicePixelRatio, [...ativas], loop, marcas?.length, marcas?.[0], marcas?.[1]]);
+  if (chave !== chaveOnda) { chaveOnda = chave; desenharOnda(cv, projeto.faixas, { ativas, loop, marcas }); }
+  if (!$('trilhas').hidden) trilhas.desenhar({ loop, ativas, marcas });
+  segundoMostrado = -1;
+  andar();
 }
 mixer.aoMudar(render);
+mixer.aoAndar(andar);
 window.addEventListener('resize', render);
 let mostrarTrilhas = true;
 try { mostrarTrilhas = localStorage.getItem('ensaio-trilhas') !== '0'; } catch { /* padrão: mostrar */ }

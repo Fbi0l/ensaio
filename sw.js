@@ -4,9 +4,9 @@
 // 3) acrescenta COOP/COEP: libera várias threads no processamento pelo processador
 //    (o GitHub Pages não deixa configurar esses cabeçalhos);
 // 4) recebe músicas do menu "Compartilhar" do Android.
-// O modelo de IA continua no cache próprio do worker de separação (ensaio-modelos-v1).
+// O modelo de IA fica no cache próprio do worker de separação (ensaio-modelos-v1).
 
-const VERSAO = 'ensaio-app-v2';
+const VERSAO = 'ensaio-app-v3';
 const CACHE_APP = VERSAO;
 const CACHE_MOTOR = 'ensaio-motor-v1';
 const CACHE_COMPARTILHADO = 'ensaio-compartilhado';
@@ -21,7 +21,7 @@ const ARQUIVOS = [
   'css/vidro.css', 'css/app.css',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-maskable-192.png', 'icones/icone-maskable-512.png', 'icones/apple-touch-icon.png', 'icones/favicon-32.png',
   'js/analise-core.js', 'js/ao-vivo.js', 'js/armazenamento.js', 'js/audio-util.js', 'js/biblioteca.js', 'js/click-core.js',
-  'js/config.js', 'js/controle-ao-vivo.js', 'js/dsp.js', 'js/estudio.js', 'js/ferramentas.js', 'js/ferramentas.worker.js', 'js/gravador.js',
+  'js/config.js', 'js/controle-ao-vivo.js', 'js/dsp.js', 'js/espectro.js', 'js/estudio.js', 'js/ferramentas.js', 'js/ferramentas.worker.js', 'js/gravador.js',
   'js/instalar.js', 'js/limites.js', 'js/mixer.js', 'js/opus.js', 'js/repertorios.js', 'js/onda.js', 'js/separacao-core.js', 'js/separador.js', 'js/separador.worker.js',
   'js/transpor-core.js', 'js/trilhas.js', 'js/ui.js', 'js/vs-core.js', 'js/zip.js',
   ...VOZES.flatMap((v) => PALAVRAS.map((p) => `audio/guia/${v}/${p}.mp3`)),
@@ -112,6 +112,8 @@ self.addEventListener('fetch', (ev) => {
   if (url.origin === self.location.origin && url.href.startsWith(base)) {
     // Partes de áudio/vídeo (Range) vão direto: o cache não guarda respostas 206.
     if (req.headers.has('range')) return;
+    // O modelo de IA (62 MB) já é guardado pelo worker da separação: aqui seria uma 2ª cópia.
+    if (url.href.startsWith(new URL('modelo/', base).href)) return;
     ev.respondWith(redePrimeiro(ev));
   }
 });

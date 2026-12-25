@@ -6,16 +6,21 @@ import { lerAudio, codificarOpus } from './opus.js';
 import { transporWav } from './transpor-core.js';
 import { montarVS } from './vs-core.js';
 import { criarZip } from './zip.js';
+import { gerarClick, gerarGuia } from './click-core.js';
 
+const COLUNAS_PICOS = 3000;
 const avisar = (id, dados) => postMessage({ id, tipo: 'progresso', ...dados });
 
 async function fazerAnalise(id, { faixas }) {
   let mix = null, harmonico = null, baixo = null, taxa = 22050;
   const energias = {};
+  const picos = {}; // a faixa já está aberta: aproveita para a onda detalhada da tela
   const nomes = Object.keys(faixas);
   for (const [i, nome] of nomes.entries()) {
     avisar(id, { fase: 'lendo', feito: i, total: nomes.length });
-    const r = monoReduzido(await lerAudio(faixas[nome]));
+    const lida = await lerAudio(faixas[nome]);
+    picos[nome] = resumoInt16(lida.pcm, lida.canais, COLUNAS_PICOS).picos;
+    const r = monoReduzido(lida);
     taxa = r.taxa;
     const x = r.mono;
     if (!mix) { mix = new Float32Array(x.length); harmonico = new Float32Array(x.length); }
@@ -32,7 +37,7 @@ async function fazerAnalise(id, { faixas }) {
     }
     energias[nome] = e;
   }
-  return analisar({ mix, harmonico, baixo, energias, taxa }, (fase) => avisar(id, { fase }));
+  return { analise: analisar({ mix, harmonico, baixo, energias, taxa }, (fase) => avisar(id, { fase })), picos };
 }
 
 async function fazerTranspor(id, { blob, semitons }) {
@@ -47,9 +52,13 @@ async function fazerVS(id, dados) {
   return criarZip(arquivos);
 }
 
-async function fazerPicos(id, { blob, colunas }) {
+/** Faixas inteiras de click e de guia (na tela, travavam a página por instantes). */
+const fazerClick = (id, { grade, duracao, op, taxa }) => new Blob([wavBytes([gerarClick(grade, duracao, op, taxa)], taxa)], { type: 'audio/wav' });
+const fazerGuia = (id, { grade, duracao, partes, palavras, taxa }) => new Blob([wavBytes([gerarGuia(grade, duracao, partes, palavras, taxa)], taxa)], { type: 'audio/wav' });
+
+async function fazerPicos(id, { blob }) {
   const { pcm, canais } = await lerAudio(blob);
-  return resumoInt16(pcm, canais, colunas).picos;
+  return resumoInt16(pcm, canais, COLUNAS_PICOS).picos;
 }
 
 /** Faixa em WAV (para baixar), venha de WAV ou de Opus. */
@@ -66,7 +75,7 @@ async function fazerCompactar(id, { blob }) {
   return codificarOpus(tudo(), f.n, f.canais);
 }
 
-const ACOES = { analisar: fazerAnalise, transpor: fazerTranspor, vs: fazerVS, picos: fazerPicos, wav: fazerWav, compactar: fazerCompactar };
+const ACOES = { analisar: fazerAnalise, transpor: fazerTranspor, vs: fazerVS, picos: fazerPicos, wav: fazerWav, compactar: fazerCompactar, click: fazerClick, guia: fazerGuia };
 
 onmessage = async (ev) => {
   const { id, acao, dados } = ev.data;

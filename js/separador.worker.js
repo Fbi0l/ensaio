@@ -4,6 +4,7 @@ import { separar, N_AMOSTRAS, TAXA, FAIXAS, PASSO, contarBlocos } from './separa
 import { wavCabecalho, criarResumo } from './dsp.js';
 import { lerTrabalho, salvarPedaco, lerPedacos } from './armazenamento.js';
 import { codificarOpus, opusDisponivel } from './opus.js';
+import { espectro, voltarAoTempo, FORMA_ESPECTRO } from './espectro.js';
 
 let ort = null;
 let sessao = null;
@@ -20,12 +21,13 @@ function comPrazo(promessa, ms, mensagem) {
   return Promise.race([promessa, prazo]).finally(() => clearTimeout(id));
 }
 
-async function carregarOrt(versao) {
+/** @param comGpu o motor com WebGPU tem o dobro do tamanho: só baixa se for usar a placa */
+async function carregarOrt(versao, comGpu) {
   if (ort) return ort;
   const base = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${versao}/dist/`;
   avisar('fase', { fase: 'motor' });
   try {
-    ort = await comPrazo(import(`${base}ort.all.min.mjs`), 60_000, SEM_INTERNET);
+    ort = await comPrazo(import(`${base}${comGpu ? 'ort.all.min.mjs' : 'ort.wasm.min.mjs'}`), 60_000, SEM_INTERNET);
   } catch {
     throw new Error(SEM_INTERNET);
   }
@@ -68,6 +70,11 @@ async function baixarModelo(url) {
   return bytes;
 }
 
+/** Libera o espaço de modelos que o app não usa mais (não atrapalha se falhar). */
+async function apagarModelosAntigos(urls = []) {
+  try { const cache = await caches.open('ensaio-modelos-v1'); for (const u of urls) await cache.delete(u); } catch { /* fica para a próxima */ }
+}
+
 // Placa simulada pelo processador (sem GPU de verdade) deixa o WebGPU
 // muito mais lento que o WASM: nesse caso, usar o processador direto.
 async function webgpuDeVerdade() {
@@ -81,10 +88,10 @@ async function webgpuDeVerdade() {
 }
 
 async function prepararSessao(cfg) {
-  await carregarOrt(cfg.ORT_VERSAO);
-  const temWebGPU = await webgpuDeVerdade();
+  const usarGpu = !cfg.forcarWasm && await webgpuDeVerdade();
+  await carregarOrt(cfg.ORT_VERSAO, usarGpu);
   const tentativas = [];
-  if (temWebGPU && !cfg.forcarWasm) tentativas.push({ motor: 'webgpu', url: cfg.MODELO_WEBGPU });
+  if (usarGpu) tentativas.push({ motor: 'webgpu', url: cfg.MODELO_WEBGPU });
   tentativas.push({ motor: 'wasm', url: cfg.MODELO_WASM });
 
   let ultimoErro;
@@ -96,10 +103,12 @@ async function prepararSessao(cfg) {
       avisar('fase', { fase: 'iniciando', motor: t.motor });
       const opcoes = t.motor === 'webgpu'
         ? { executionProviders: ['webgpu'] }
-        // 'disabled' evita estourar a memória ao converter os pesos fp16
-        : { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', enableCpuMemArena: false, enableMemPattern: false };
+        // O modelo já vem otimizado: 'disabled' abre em segundos. 'parallel' é pela memória: no modo
+        // comum o motor segura blocos grandes para reaproveitar e passa de 1,3 para 2,7 GB.
+        : { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'parallel', enableCpuMemArena: false, enableMemPattern: false };
       sessao = await ort.InferenceSession.create(bytes, opcoes);
       motorAtual = t.motor;
+      if (t.motor === 'wasm') apagarModelosAntigos(cfg.MODELOS_ANTIGOS);
       return t.motor;
     } catch (e) {
       ultimoErro = e;
@@ -142,14 +151,19 @@ self.onmessage = async (ev) => {
   const msg = ev.data;
   if (msg.tipo !== 'separar') return;
   try {
-    // modeloDeTeste: só para os testes automáticos (sem baixar 136 MB); a tela nunca liga.
+    // modeloDeTeste: só para os testes automáticos (sem baixar o modelo); a tela nunca liga.
     const motor = msg.config.modeloDeTeste ? 'teste' : await prepararSessao(msg.config);
     avisar('fase', { fase: 'separando', motor });
     const inicio = performance.now();
     let pedacos = 0;
     const rodar = msg.config.modeloDeTeste ? modeloDeTeste : async (entrada) => {
       const exec = (async () => {
-        const saida = await sessao.run({ mix: new ort.Tensor('float32', entrada, [1, 2, N_AMOSTRAS]) });
+        const mix = new ort.Tensor('float32', entrada, [1, 2, N_AMOSTRAS]);
+        if (motor === 'wasm') {
+          const r = await sessao.run({ mix, spec: new ort.Tensor('float32', espectro(entrada), FORMA_ESPECTRO) });
+          return voltarAoTempo(r.freq.data, r.tempo.data);
+        }
+        const saida = await sessao.run({ mix });
         return saida.stems.getData ? await saida.stems.getData() : saida.stems.data;
       })();
       const r = motor === 'webgpu' ? await comVigia(exec, pedacos ? PRAZO_PEDACO : PRAZO_PRIMEIRO) : await exec;
