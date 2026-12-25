@@ -36,7 +36,7 @@ async function carregarOrt(versao, comGpu) {
   return ort;
 }
 
-async function baixarModelo(url) {
+async function baixarModelo(url, bytesCertos = 0) {
   const cache = await caches.open('ensaio-modelos-v1');
   const guardado = await cache.match(url);
   if (guardado) {
@@ -50,7 +50,7 @@ async function baixarModelo(url) {
     throw new Error(e.message.startsWith('O download') ? e.message : 'Não consegui baixar o modelo de IA. Confira a internet e tente de novo.');
   }
   if (!resp.ok) throw new Error(`Não consegui baixar o modelo de IA (erro ${resp.status}). Tente de novo mais tarde.`);
-  const total = Number(resp.headers.get('content-length')) || 0;
+  const total = bytesCertos || Number(resp.headers.get('content-length')) || 0;
   const leitor = resp.body.getReader();
   const partes = [];
   let feito = 0;
@@ -92,14 +92,14 @@ async function prepararSessao(cfg) {
   await carregarOrt(cfg.ORT_VERSAO, usarGpu);
   const tentativas = [];
   if (usarGpu) tentativas.push({ motor: 'webgpu', url: cfg.MODELO_WEBGPU });
-  tentativas.push({ motor: 'wasm', url: cfg.MODELO_WASM });
+  tentativas.push({ motor: 'wasm', url: cfg.MODELO_WASM, bytes: cfg.BYTES_WASM });
 
   let ultimoErro;
   for (const t of tentativas) {
     if (sessao && motorAtual === t.motor) return t.motor;
     try {
       avisar('fase', { fase: 'modelo', motor: t.motor });
-      const bytes = await baixarModelo(t.url);
+      const bytes = await baixarModelo(t.url, t.bytes);
       avisar('fase', { fase: 'iniciando', motor: t.motor });
       const opcoes = t.motor === 'webgpu'
         ? { executionProviders: ['webgpu'] }

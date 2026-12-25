@@ -33,6 +33,10 @@ for (const [pag, inicio] of [['app/index.html', 'biblioteca.js'], ['app/estudio.
   conferir(!dif.length, `${pag} pré-carrega os módulos certos${dif.length ? `: ${dif.join(', ')}` : ''}`);
 }
 
+const { CONFIG } = await import('../js/config.js');
+const modelo = new URL(CONFIG.MODELO_WASM);
+conferir(existsSync(modelo) && readFileSync(modelo).length === CONFIG.BYTES_WASM, 'modelo de IA existe e BYTES_WASM está certo');
+
 const man = JSON.parse(readFileSync(raiz + 'manifest.webmanifest', 'utf8'));
 for (const k of ['id', 'name', 'short_name', 'start_url', 'display', 'icons']) conferir(man[k], `manifesto tem "${k}"`);
 for (const img of [...man.icons, ...(man.screenshots || [])]) {
